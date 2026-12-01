@@ -572,6 +572,23 @@ try { const t = localStorage.getItem(LS_KEY); if (t) S = Object.assign(blank(), 
 let storageOk = true;
 function save(){ S.updatedAt = Date.now(); try { localStorage.setItem(LS_KEY, JSON.stringify(S)); storageOk = true; } catch(e){ storageOk = false; } }
 
+/* ---------- 追加練習の上限（おうちの人が「せってい」で変える。今日のメニューは数えない） ----------
+   S.extraMax: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付, n:今日やった数}／S.parentPin: 番号のハッシュ */
+const EXTRA_DEF = 2;
+const EXTRA_OPTS = [[0,'追加練習なし（メニューだけ）'],[1,'1セット'],[2,'2セット'],[3,'3セット'],[4,'4セット'],[5,'5セット'],[-1,'制限なし']];
+function extraMax(){ return typeof S.extraMax==='number' ? S.extraMax : EXTRA_DEF; }
+function extraUsed(){ return S.extra && S.extra.d===dayKey() ? S.extra.n : 0; }
+function extraLeft(){ const m=extraMax(); return m<0 ? Infinity : Math.max(0, m-extraUsed()); }
+function useExtra(k){ const d=dayKey(); if (!S.extra || S.extra.d!==d) S.extra={d,n:0}; S.extra.n=Math.max(0,S.extra.n+k); save(); }
+function pinHash(p){ let h=5381; for (const c of 'manabi-pin:'+p) h=((h*33)^c.charCodeAt(0))>>>0; return h.toString(36); }
+function extraLabel(m){ return (EXTRA_OPTS.find(o=>o[0]===m)||[0,m+'セット'])[1]; }
+function showExtraDone(){
+  const fx=document.createElement('div'); fx.className='fx';
+  const rv = S.taunt==='off' ? '' : S.taunt==='soft' ? 'きょうもよくがんばったね。また明日いっしょにやろう！' : 'ちっ、今日はここまでか…。明日はもっといただくからな、覚悟しとけよ！';
+  fx.innerHTML=`<div class="stage"><div class="rays"></div><div class="lvup"><h2 style="font-size:30px">きょうはここまで！</h2><div class="n">🌙</div><p style="margin:8px 0 0;font-weight:700">追加練習は、きょうの分を全部やりきったよ。<br>よくがんばったね！また明日！</p>${rv?`<p class="small" style="margin:8px 0 0">ドヤゴン「${esc(rv)}」</p>`:''}<p class="small muted" style="margin:8px 0 0">（タップでとじる）</p></div></div>`;
+  fx.addEventListener('click',()=>fx.remove()); document.body.appendChild(fx); fanfare(1);
+}
+
 function curUnit(){ if (S.curUnit && SK[S.curUnit]) return S.curUnit; const now=schoolIdx(new Date().getMonth()+1); let c=MATH[0].id; MATH.forEach(s=>{ if (schoolIdx(s.mon)<=now) c=s.id; }); return c; }
 function learned(subj){ if (subj==='ja') return JA.map(s=>s.id); const ci=MATH.findIndex(s=>s.id===curUnit()); return MATH.slice(0,ci+1).map(s=>s.id); }
 function stat(id){ return S.skills[id] || (S.skills[id] = {n:0,ok:0,rec:[]}); }
@@ -671,7 +688,8 @@ function goalBar(){
   const d=S.days[dayKey()]||{}, sec=d.sec||0, g=CONFIG.goalMin*60, pct=Math.min(100,Math.round(sec/g*100)), m=Math.floor(sec/60);
   return `<section class="card goal"><div class="sec-h"><h2>今日の勉強時間</h2><span class="num" style="font-weight:900;font-size:18px">${m}分 <span class="muted small">/ 目標${CONFIG.goalMin}分</span></span></div>
     <div class="goalbar"><i style="width:${pct}%"></i></div>
-    <span class="small muted">${sec>=g?'目標達成！ここからは追加練習。やればやるほどコインがたまるよ。':'算数と国語のメニューを両方やると、だいたい30分。目標を達成すると +10コイン！'}</span></section>`;
+    <span class="small muted">${sec>=g?'目標達成！ここからは追加練習。':'算数と国語のメニューを両方やると、だいたい30分。目標を達成すると +10コイン！'}</span>
+    <span class="small" style="font-weight:700">${extraMax()<0?'':extraLeft()>0?`追加練習（もう1セット・単元の練習・やり直し）は、きょうはあと <b class="num">${extraLeft()}</b> セットできるよ`:'追加練習はきょうの分をやりきった！また明日ね'}</span></section>`;
 }
 function renderHome(){
   ensurePlan();
@@ -681,7 +699,7 @@ function renderHome(){
       ${p.done?`<div class="hanko">クリア<small class="num">${p.score}/${p.qs.length}</small></div>`:''}
       <h2><span class="subj-mark ${sj.cls}">${sj.mark}</span>${sj.name}のメニュー</h2>
       <ul class="recipe">${recipe(p.qs)}</ul>
-      ${p.done?`<button class="go ghost" data-act="extra" data-v="${subj}">もう1セットやる</button>`:`<button class="go" data-act="menu" data-v="${subj}">はじめる（${p.qs.length}問）</button>`}
+      ${p.done?(extraLeft()>0?`<button class="go ghost" data-act="extra" data-v="${subj}">もう1セットやる</button>`:`<button class="go ghost" data-act="extra" data-v="${subj}">きょうはここまで。また明日！</button>`):`<button class="go" data-act="menu" data-v="${subj}">はじめる（${p.qs.length}問）</button>`}
     </section>`; };
   let days=''; for (let i=13;i>=0;i--){ const k=addDays(today,-i), d=S.days[k], dt=Number(k.slice(8)); days+=`<div class="day ${d&&d.n?'done':''} ${i===0?'today':''}"><span class="dot num">${d&&d.n?'済':dt}</span><span class="num">${Number(k.slice(5,7))}/${dt}</span></div>`; }
   const unitList = subj => { const cu=curUnit(), L=learned(subj); return SUBJ[subj].list.map(s=>{ const st=stars(s.id), a=acc(s.id), fut=!L.includes(s.id);
@@ -699,7 +717,11 @@ function renderHome(){
     </div>`;
 }
 
-function startSession(subj, mode, qs, title){ notifyStart(title); sess = {subj,mode,title,qs,i:0,res:[],combo:0,maxCombo:0,xp:0,hint:false,phase:'ask',start:Date.now()}; view='quiz'; render(); }
+function startSession(subj, mode, qs, title){
+  const counted = mode!=='menu';
+  if (counted && extraLeft()<=0){ showExtraDone(); return; }
+  if (counted) useExtra(1);
+  notifyStart(title); sess = {subj,mode,title,qs,i:0,res:[],combo:0,maxCombo:0,xp:0,hint:false,phase:'ask',start:Date.now(),counted}; view='quiz'; render(); }
 
 function fieldsHTML(q){
   if (q.kind==='choice') return `<div class="choices">${q.choices.map((c,i)=>`<button class="choice" data-act="choose" data-i="${i}"><span class="key">${i+1}</span><span>${fmt(c)}</span></button>`).join('')}</div>`;
@@ -832,7 +854,8 @@ function renderResult(){
       ${S.taunt!=='off'&&S.taunt!=='soft'?`<div class="fb ng rivalfb" style="width:100%;${score===n?'background:var(--ok-soft)':''}">${rivalSVG(64)}<div><div class="bubble">${esc(score===n?'ま、まいった…！今日はきみの完全勝利だ。明日は負けないからな！':score>=n*.8?`ちっ、${n-score}問しかいただけなかった…。明日はもっといただくぞ！`:`今日はオレが${n-score}問いただき〜！くやしかったら明日リベンジしてこい！`)}</div><div class="small muted num">勝負：きみ ${score} - ${n-score} ライバル</div></div></div>`:''}
       <div class="gain"><span class="num">+${s.xp}pt</span>${s.bonus?`<span class="num">ボーナス +${s.bonus}</span>`:''}${s.maxCombo>=3?`<span class="num">さいだい ${s.maxCombo}れんぞく</span>`:''}<span class="num">連続 ${S.streak}日</span><span class="num"><span class="coin"></span> +${s.coins||0}コイン</span></div>
       ${wrong.length?`<h3 style="font-size:16px">まちがえた問題（明日のメニューに入るよ）</h3><ul class="mlist">${wrong.map(q=>`<li><span class="q">${qtextHTML(q.text).replace(/<span class="sub">.*<\/span>/,'')}</span><span class="a">答え：${fmt(ansStr(q))}</span></li>`).join('')}</ul>`:''}
-      <div class="actions"><button class="go" data-act="tab" data-v="home">ホームにもどる</button>${S.coins>=10?`<button class="go ghost" data-act="tab" data-v="gacha">ガチャを回しに行く（${S.coins}コイン）</button>`:''}${s.mode==='practice'?`<button class="go ghost" data-act="practice" data-v="${s.qs[0].skill}">もう一度</button>`:''}</div>
+      ${s.counted&&extraMax()>=0?`<p class="small" style="margin:0;font-weight:700">${extraLeft()>0?`追加練習は、きょうはあと ${extraLeft()} セットできるよ`:'追加練習はこれできょうの分はおしまい！よくがんばったね。また明日！'}</p>`:''}
+      <div class="actions"><button class="go" data-act="tab" data-v="home">ホームにもどる</button>${S.coins>=10?`<button class="go ghost" data-act="tab" data-v="gacha">ガチャを回しに行く（${S.coins}コイン）</button>`:''}${s.mode==='practice'&&extraLeft()>0?`<button class="go ghost" data-act="practice" data-v="${s.qs[0].skill}">もう一度</button>`:''}</div>
     </section>`;
 }
 
@@ -852,6 +875,7 @@ function reportText(){
   const lines=[`【まいにちドリル 4年】${today.replace(/-/g,'/')} の学習報告${S.name?'（'+S.name+'）':''}`,
     d&&d.n?`今日：${d.n}問中 ${d.ok}問正解（${Math.round(d.ok/d.n*100)}%）・約${Math.max(1,Math.round((d.sec||0)/60))}分（目標${CONFIG.goalMin}分${(d.sec||0)>=CONFIG.goalMin*60?' 達成':''}）`:'今日：まだ学習していません',
     `算数メニュー：${S.plan&&S.plan.day===today&&S.plan.math.done?'クリア '+S.plan.math.score+'/'+S.plan.math.qs.length:'未完了'}　国語メニュー：${S.plan&&S.plan.day===today&&S.plan.ja.done?'クリア '+S.plan.ja.score+'/'+S.plan.ja.qs.length:'未完了'}`,
+    `追加練習：${extraUsed()}セット（上限 ${extraMax()<0?'なし':extraMax()+'セット'}）`,
     `連続学習：${S.streak}日`,
     `苦手：${weak.length?weak.join('、'):'とくになし'}`,
     `まちがいノート：${S.mistakes.length}問（これまでに${S.cleared}問克服）`];
@@ -886,7 +910,28 @@ function renderSettings(){
     <label class="row" for="set-sound"><input type="checkbox" id="set-sound" ${S.sound?'checked':''}>正解の音を鳴らす</label>
     <p class="note">「いまの単元」を選ぶと、それより前の単元が「おさらい」に入り、後の単元は「これから」になります。単元の順番は教育出版「小学算数4」の年間指導計画にそろえています（折れ線グラフ・整理のしかた・変わり方は未収録）。国語は光村図書の4年で習う漢字・言葉を中心にしています。</p>
     <p class="note">記録はこのパソコンのブラウザに保存しています${storageOk?'':'（いまは保存できない状態です）'}。ブラウザの履歴を消すと記録も消えます。</p>
-  </div></section>`;
+  </div></section>
+  <section class="card" style="margin-top:16px;display:flex;flex-direction:column;gap:10px"><h2 style="font-size:18px">おうちの人の設定</h2>
+    <p style="margin:0">追加練習（今日のメニューが終わったあとの「もう1セット」、単元の練習、まちがいのやり直し）は <b>1日 ${esc(extraLabel(extraMax()))}${extraMax()>0?'まで':''}</b>。きょうは ${extraUsed()} セットやりました。</p>
+    <p class="note" style="margin:0">やりすぎてあきないように、1日にできる回数を決めています。今日のメニューはいつでもできます。変えるには、おうちの人の4けたの番号が必要です。</p>
+    <div id="parentArea"><button class="go ghost" data-act="parent">上限を変える（おうちの人用）</button></div>
+  </section>`;
+}
+function parentForm(){
+  const first=!S.parentPin;
+  $('#parentArea').innerHTML = `<div class="form">
+    ${first?'<p class="note" style="margin:0">はじめての設定です。おうちの人だけが知っている4けたの番号を決めてください（次からこの番号で変更できます）。</p>':''}
+    <label for="pin">${first?'新しい番号（4けた）':'おうちの人の番号'}<input type="password" id="pin" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+    <label for="set-extra">追加練習の上限（1日）<select id="set-extra">${EXTRA_OPTS.map(([v,l])=>`<option value="${v}" ${v===extraMax()?'selected':''}>${l}</option>`).join('')}</select></label>
+    <div class="actions"><button class="go" data-act="parent-save">保存</button><span class="small" id="pinMsg" aria-live="polite"></span></div></div>`;
+  $('#pin').focus();
+}
+function parentSave(){
+  const pin=$('#pin').value.trim(), msg=t=>{ $('#pinMsg').textContent=t; };
+  if (!/^\d{4}$/.test(pin)) return msg('4けたの数字を入れてください');
+  if (S.parentPin && S.parentPin!==pinHash(pin)) return msg('番号がちがいます');
+  if (!S.parentPin) S.parentPin=pinHash(pin);
+  S.extraMax=Number($('#set-extra').value); save(); toast('追加練習の上限を「'+extraLabel(S.extraMax)+'」にしました'); render();
 }
 
 /* ---------- おうちの人への送信（GitHub Pages で使う時だけ） ---------- */
@@ -1130,7 +1175,9 @@ document.addEventListener('click', e=>{
   else if (a==='next') next();
   else if (a==='pull1') pull(1);
   else if (a==='pull10') pull(10);
-  else if (a==='quit'){ if (sess && sess.res.length) save(); sess=null; view='home'; render(); }
+  else if (a==='quit'){ if (sess && sess.res.length) save(); else if (sess && sess.counted) useExtra(-1); sess=null; view='home'; render(); }
+  else if (a==='parent') parentForm();
+  else if (a==='parent-save') parentSave();
   else if (a==='copy'){ const box=$('#reportBox'); const done=m=>{$('#copyMsg').textContent=m;}; try{ navigator.clipboard.writeText(box.value).then(()=>done('コピーしました'),()=>{box.select();done('選択しました。Ctrl+Cでコピーしてください');}); }catch(err){ box.select(); done('選択しました。Ctrl+Cでコピーしてください'); } }
 });
 document.addEventListener('keydown', e=>{
