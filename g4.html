@@ -6,6 +6,7 @@
 <style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <link rel="stylesheet" href="mobile.css">
 <script type="module" src="cloud.js" data-keys="mainichi-drill-g4"></script>
+<script src="tickets.js"></script>
 </head>
 <body>
 <title>まいにちドリル 4年</title>
@@ -573,14 +574,13 @@ let storageOk = true;
 function save(){ S.updatedAt = Date.now(); try { localStorage.setItem(LS_KEY, JSON.stringify(S)); storageOk = true; } catch(e){ storageOk = false; } }
 
 /* ---------- 追加練習の上限（おうちの人が「せってい」で変える。今日のメニューは数えない） ----------
-   S.extraMax: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付, n:今日やった数}／S.parentPin: 番号のハッシュ */
+   S.extraMax: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付, n:今日やった数}（変えるときはおうちの人のあいことばで確認。Tickets.parentCheck）*/
 const EXTRA_DEF = 2;
 const EXTRA_OPTS = [[0,'追加練習なし（メニューだけ）'],[1,'1セット'],[2,'2セット'],[3,'3セット'],[4,'4セット'],[5,'5セット'],[-1,'制限なし']];
 function extraMax(){ return typeof S.extraMax==='number' ? S.extraMax : EXTRA_DEF; }
 function extraUsed(){ return S.extra && S.extra.d===dayKey() ? S.extra.n : 0; }
 function extraLeft(){ const m=extraMax(); return m<0 ? Infinity : Math.max(0, m-extraUsed()); }
 function useExtra(k){ const d=dayKey(); if (!S.extra || S.extra.d!==d) S.extra={d,n:0}; S.extra.n=Math.max(0,S.extra.n+k); save(); }
-function pinHash(p){ let h=5381; for (const c of 'manabi-pin:'+p) h=((h*33)^c.charCodeAt(0))>>>0; return h.toString(36); }
 function extraLabel(m){ return (EXTRA_OPTS.find(o=>o[0]===m)||[0,m+'セット'])[1]; }
 function showExtraDone(){
   const fx=document.createElement('div'); fx.className='fx';
@@ -880,6 +880,7 @@ function reportText(){
     `苦手：${weak.length?weak.join('、'):'とくになし'}`,
     `まちがいノート：${S.mistakes.length}問（これまでに${S.cleared}問克服）`];
   if (S.plan && S.plan.day===today && S.plan.ai && S.plan.parentNote) lines.push(`今日の問題のねらい：${S.plan.parentNote}`);
+  if (Tickets.reportLine(S)) lines.push(Tickets.reportLine(S));
   return lines.join('\n');
 }
 function renderRecord(){
@@ -913,25 +914,24 @@ function renderSettings(){
   </div></section>
   <section class="card" style="margin-top:16px;display:flex;flex-direction:column;gap:10px"><h2 style="font-size:18px">おうちの人の設定</h2>
     <p style="margin:0">追加練習（今日のメニューが終わったあとの「もう1セット」、単元の練習、まちがいのやり直し）は <b>1日 ${esc(extraLabel(extraMax()))}${extraMax()>0?'まで':''}</b>。きょうは ${extraUsed()} セットやりました。</p>
-    <p class="note" style="margin:0">やりすぎてあきないように、1日にできる回数を決めています。今日のメニューはいつでもできます。変えるには、おうちの人の4けたの番号が必要です。</p>
+    <p class="note" style="margin:0">やりすぎてあきないように、1日にできる回数を決めています。今日のメニューはいつでもできます。変えるには、おうちの人のあいことば（ログインのパスワード）が必要です。</p>
     <div id="parentArea"><button class="go ghost" data-act="parent">上限を変える（おうちの人用）</button></div>
   </section>`;
 }
 function parentForm(){
-  const first=!S.parentPin;
+  const st=Tickets.parentState();
+  if (st==='offline'){ $('#parentArea').innerHTML='<p class="note" style="margin:0">インターネットにつないで、ログインしてから変えてください。</p>'; return; }
   $('#parentArea').innerHTML = `<div class="form">
-    ${first?'<p class="note" style="margin:0">はじめての設定です。おうちの人だけが知っている4けたの番号を決めてください（次からこの番号で変更できます）。</p>':''}
-    <label for="pin">${first?'新しい番号（4けた）':'おうちの人の番号'}<input type="password" id="pin" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+    ${st==='need'?'<label for="pin">おうちの人のあいことば（ログインのパスワード）<input type="password" id="pin" autocomplete="current-password"></label>':''}
     <label for="set-extra">追加練習の上限（1日）<select id="set-extra">${EXTRA_OPTS.map(([v,l])=>`<option value="${v}" ${v===extraMax()?'selected':''}>${l}</option>`).join('')}</select></label>
     <div class="actions"><button class="go" data-act="parent-save">保存</button><span class="small" id="pinMsg" aria-live="polite"></span></div></div>`;
-  $('#pin').focus();
+  ($('#pin')||$('#set-extra')).focus();
 }
-function parentSave(){
-  const pin=$('#pin').value.trim(), msg=t=>{ $('#pinMsg').textContent=t; };
-  if (!/^\d{4}$/.test(pin)) return msg('4けたの数字を入れてください');
-  if (S.parentPin && S.parentPin!==pinHash(pin)) return msg('番号がちがいます');
-  if (!S.parentPin) S.parentPin=pinHash(pin);
-  S.extraMax=Number($('#set-extra').value); save(); toast('追加練習の上限を「'+extraLabel(S.extraMax)+'」にしました'); render();
+async function parentSave(){
+  const msg=t=>{ $('#pinMsg').textContent=t; }, v=Number($('#set-extra').value);
+  msg('たしかめています…');
+  try { await Tickets.parentCheck($('#pin')?$('#pin').value:''); } catch(e){ return msg(e.message); }
+  S.extraMax=v; save(); toast('追加練習の上限を「'+extraLabel(S.extraMax)+'」にしました'); render();
 }
 
 /* ---------- おうちの人への送信（GitHub Pages で使う時だけ） ---------- */
@@ -1049,6 +1049,8 @@ function drawOne(forceSR){
   else { const x=Math.random()*100; r = x<2?'SSR':x<12?'SR':x<40?'R':'N'; }
   if (forceSR && (r==='N'||r==='R')) r = Math.random()<.17?'SSR':'SR';
   S.pity = r==='SSR' ? 0 : S.pity+1;
+  const t = Tickets.roll(S, r);   // 景品がスクリーンタイム延長券になることがある
+  if (t){ S.pulls++; return {m:{id:'ticket', r, name:'延長券'}, t, isNew:false, back:0}; }
   const m = pick(MON.filter(x=>x.r===r)); const isNew = !S.owned[m.id];
   S.owned[m.id] = (S.owned[m.id]||0)+1; S.pulls++;
   let back=0; if (!isNew){ back=RAR[r].back; S.coins+=back; }
@@ -1058,7 +1060,7 @@ function pull(n){
   const cost = n===10?90:10; if (S.coins<cost) return;
   S.coins -= cost;
   const res=[]; for (let i=0;i<n;i++) res.push(drawOne(false));
-  if (n===10 && !res.some(x=>x.m.r==='SR'||x.m.r==='SSR')){ const i=R(0,9); const old=res[i]; S.owned[old.m.id]--; if(!S.owned[old.m.id]) delete S.owned[old.m.id]; if(old.back) S.coins-=old.back; S.pulls--; S.pity=Math.max(0,S.pity-1); res[i]=drawOne(true); }
+  if (n===10 && !res.some(x=>x.m.r==='SR'||x.m.r==='SSR')){ const i=R(0,9); const old=res[i]; if(old.t) Tickets.remove(S,old.t); else { S.owned[old.m.id]--; if(!S.owned[old.m.id]) delete S.owned[old.m.id]; } if(old.back) S.coins-=old.back; S.pulls--; S.pity=Math.max(0,S.pity-1); res[i]=drawOne(true); }
   save();
   const m=$('.machine'); if (m){ m.classList.remove('turn'); void m.offsetWidth; m.classList.add('turn'); }
   setTimeout(()=>showPull(res, n), 500);
@@ -1078,12 +1080,15 @@ function showPull(res, n){
     const rc = br==='SSR'?RAR.SSR.c:RAR[br].c;
     const st=fx.querySelector('.stage');
     let inner;
-    if (n===1){ const {m,isNew,back}=res[0];
+    if (n===1 && res[0].t){ const {m,t}=res[0];
+      inner = `<div class="reveal" style="--rc:${RAR[m.r].c};--tk-hole:var(--card)"><span class="new">延長券！</span><span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR'].indexOf(m.r)+1)} ${m.r}</span>${Tickets.badge(t)}<h3>スクリーンタイム延長券</h3><p>${t.min<0?'その日は時間を気にせず遊べる <b>無制限</b> の券。':`ゲームや動画の時間を <b>${Tickets.label(t.min)}</b> のばせる券。`}使うときは「ガチャ・ずかん」の下の券をスライドしてね。</p>
+        <div class="actions" style="justify-content:center;margin-top:6px">${S.coins>=10?'<button class="go" data-fx="again1">もう1回（10コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div>`;
+    } else if (n===1){ const {m,isNew,back}=res[0];
       inner = `<div class="reveal" style="--rc:${RAR[m.r].c}">${isNew?'<span class="new">NEW!</span>':''}<span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR'].indexOf(m.r)+1)} ${m.r}</span>${monSVG(m,true,150)}<h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p>${isNew?'':`<span class="dup">もう持っているので <span class="coin"></span> ${back}コイン に交かんしたよ</span>`}
         <div class="actions" style="justify-content:center;margin-top:6px">${S.coins>=10?'<button class="go" data-fx="again1">もう1回（10コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div>`;
     } else {
-      inner = `<div style="display:flex;flex-direction:column;gap:12px;align-items:center;position:relative"><div class="tenlist">${res.map((x,i)=>`<div class="cell" style="--rc:${RAR[x.m.r].c};animation-delay:${i*.08}s">${x.isNew?'<span class="nw">NEW</span>':''}${monSVG(x.m,true,64)}<span>${x.m.r}</span></div>`).join('')}</div>
-        <div class="reveal" style="--rc:${RAR[br].c};width:min(520px,100%);padding:12px"><p>${res.filter(x=>x.isNew).length}種類が新しく図鑑に入ったよ！${res.some(x=>x.back)?` だぶりは <span class="coin"></span> ${res.reduce((a,x)=>a+x.back,0)}コイン に交かん。`:''}</p>
+      inner = `<div style="display:flex;flex-direction:column;gap:12px;align-items:center;position:relative"><div class="tenlist">${res.map((x,i)=>`<div class="cell" style="--rc:${RAR[x.m.r].c};animation-delay:${i*.08}s">${x.isNew?'<span class="nw">NEW</span>':''}${x.t?Tickets.mini(x.t):monSVG(x.m,true,64)}<span>${x.m.r}</span></div>`).join('')}</div>
+        <div class="reveal" style="--rc:${RAR[br].c};width:min(520px,100%);padding:12px"><p>${res.filter(x=>x.isNew).length}種類が新しく図鑑に入ったよ！${res.some(x=>x.t)?` 延長券 ${res.filter(x=>x.t).length}枚（${Tickets.total(res.filter(x=>x.t).map(x=>x.t))}）ゲット！`:''}${res.some(x=>x.back)?` だぶりは <span class="coin"></span> ${res.reduce((a,x)=>a+x.back,0)}コイン に交かん。`:''}</p>
         <div class="actions" style="justify-content:center">${S.coins>=90?'<button class="go" data-fx="again10">もう10連（90コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div></div>`;
     }
     st.innerHTML = `${br==='SSR'?'<div class="rays rainbow"></div>':br==='SR'?'<div class="rays"></div>':''}<div class="burst" style="--c1:${rc}"></div>${inner}`;
@@ -1107,10 +1112,11 @@ function renderGacha(){
         <div class="wallet"><span class="coin big"></span><span class="num">${S.coins}</span><span style="font-size:16px">コイン</span></div>
         <div class="actions"><button class="go" data-act="pull1" ${S.coins<10?'disabled':''}>1回まわす（10コイン）</button><button class="go" data-act="pull10" ${S.coins<90?'disabled':''} style="background:var(--red);box-shadow:0 3px 0 color-mix(in srgb,var(--red) 60%,#000)">10連（90コイン）</button></div>
         <div class="pity">${S.pity>=29?'<b style="color:var(--red)">次はSSR確定！</b>':`あと${30-S.pity}回以内にSSRが必ず出る`}　10連はSR以上が1つ確定</div>
-        <div class="rates">出る確率：N 60%・R 28%・SR 10%・SSR 2%｜だぶりはコインにもどる（N 2・R 4・SR 8・SSR 20）</div>
+        <div class="rates">出る確率：N 60%・R 28%・SR 10%・SSR 2%｜だぶりはコインにもどる（N 2・R 4・SR 8・SSR 20）${Tickets.rateText(S)?'｜'+Tickets.rateText(S):''}</div>
         <div class="small muted">コインのもらい方：1問正解 +1（5れんぞく以上 +2）、メニュー完了 +10、まちがい克服 +3、単元で★3つ +20、レベルアップ +10、その日はじめて開く +3、今日の目標時間を達成 +10、正解の8%でラッキー +5</div>
       </div>
     </section>
+    <div class="card">${Tickets.section(S)}</div>
     <section style="display:flex;flex-direction:column;gap:10px">
       <div class="sec-h"><h2>ずかん　<span class="num">${own}</span> / ${MON.length}</h2><span class="small muted num">N ${cnt.N}/${tot.N}・R ${cnt.R}/${tot.R}・SR ${cnt.SR}/${tot.SR}・SSR ${cnt.SSR}/${tot.SSR}</span></div>
       <div class="zkbar"><i style="width:${own/MON.length*100}%"></i></div>
@@ -1195,6 +1201,7 @@ document.addEventListener('change', e=>{
 });
 
 (function login(){ const t=dayKey(); if (S.loginDay!==t){ const first=!S.loginDay; S.loginDay=t; addCoins(first?20:3); save(); setTimeout(()=>toast(first?'ようこそ！はじめてのプレゼント <span class="coin"></span>+20':'ログインボーナス <span class="coin"></span>+3','gold'),600); } })();
+Tickets.init({get:()=>S, save, toast:t=>toast(esc(t))});
 render();
 </script>
 
