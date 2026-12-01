@@ -759,13 +759,13 @@ function doPull(n){if(pulling)return;const res=pull(n);if(!res){toast(`コイン
   setTimeout(()=>{sfx(best);if(best==='SSR')confetti();
     const again=`<div class="row" style="justify-content:center">${S.coins>=COST?`<button class="btn" data-act="pull">もう1回（${COST}コイン）</button>`:''}${S.coins>=COST10?`<button class="btn" data-act="pull10">10連（${COST10}コイン）</button>`:''}<button class="btn ghost" data-act="close-ov" style="color:var(--night-ink);border-color:#556">とじる</button></div><p class="small">のこり ${S.coins} コイン</p>`;
     if(res.length===1&&res[0].t){const t=res[0].t,rar=t.r;
-      showOv(`<div class="box reveal" style="--tk-hole:var(--night)"><div class="row" style="justify-content:center"><span class="rar ${rar}">${rar}</span><span class="newb">延長券！</span></div>${Tickets.badge(t)}<h2>スクリーンタイム延長券</h2><p class="fact">ゲームや動画の時間を ${t.min}分 のばせる券。使うときは「ガチャ」タブの下にある券をスライドしよう。</p>${again}</div>`);}
+      showOv(`<div class="box reveal" style="--tk-hole:var(--night)"><div class="row" style="justify-content:center"><span class="rar ${rar}">${rar}</span><span class="newb">延長券！</span></div>${Tickets.badge(t)}<h2>スクリーンタイム延長券</h2><p class="fact">${t.min<0?'その日は時間を気にせず遊べる「無制限」の券。':`ゲームや動画の時間を ${Tickets.label(t.min)} のばせる券。`}使うときは「ガチャ」タブの下にある券をスライドしよう。</p>${again}</div>`);}
     else if(res.length===1){const r=res[0],it=r.it,rar=it[2];
       showOv(`<div class="box reveal"><div class="row" style="justify-content:center"><span class="rar ${rar}">${rar}</span>${r.isNew?'<span class="newb">NEW!</span>':''}</div>${itemSVG(it)}<h2>${esc(it[1])}</h2><p class="fact">${esc(it[5])}</p>
       <p class="small">${r.isNew?'図鑑に登録しました！':`もう持っていたので、コイン +${r.sh}`}</p>${again}</div>`);}
     else{const ref=res.reduce((a,r)=>a+r.sh,0),nw=res.filter(r=>r.isNew).length;
       showOv(`<div class="box reveal" style="max-width:640px"><h2>10連の結果</h2><div class="dex" style="width:100%;grid-template-columns:repeat(5,minmax(0,1fr))">${res.map(r=>`<div class="cell ${r.it[2]}" style="color:var(--ink)">${r.isNew?'<span class="new">NEW</span>':''}${r.t?Tickets.mini(r.t):itemSVG(r.it)}<span class="nm">${esc(r.it[1])}</span><span class="rar ${r.it[2]}">${r.it[2]}</span></div>`).join('')}</div>
-      <p class="small">新しく図鑑に ${nw}種 登録！${ref?`　だぶりのコイン +${ref}`:''}${res.some(r=>r.t)?`　延長券 ${res.filter(r=>r.t).length}枚（+${res.reduce((a,r)=>a+(r.t?r.t.min:0),0)}分）ゲット！`:''}</p>${again}</div>`);}
+      <p class="small">新しく図鑑に ${nw}種 登録！${ref?`　だぶりのコイン +${ref}`:''}${res.some(r=>r.t)?`　延長券 ${res.filter(r=>r.t).length}枚（${Tickets.total(res.filter(r=>r.t).map(r=>r.t))}）ゲット！`:''}</p>${again}</div>`);}
     pulling=false;renderTop();},fast?200:2400);}
 
 /* ====== 画面 ====== */

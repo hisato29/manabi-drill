@@ -1050,7 +1050,7 @@ function drawOne(forceSR){
   if (forceSR && (r==='N'||r==='R')) r = Math.random()<.17?'SSR':'SR';
   S.pity = r==='SSR' ? 0 : S.pity+1;
   const t = Tickets.roll(S, r);   // 景品がスクリーンタイム延長券になることがある
-  if (t){ S.pulls++; return {m:{id:'ticket', r, name:`延長券 +${t.min}分`}, t, isNew:false, back:0}; }
+  if (t){ S.pulls++; return {m:{id:'ticket', r, name:'延長券'}, t, isNew:false, back:0}; }
   const m = pick(MON.filter(x=>x.r===r)); const isNew = !S.owned[m.id];
   S.owned[m.id] = (S.owned[m.id]||0)+1; S.pulls++;
   let back=0; if (!isNew){ back=RAR[r].back; S.coins+=back; }
@@ -1081,14 +1081,14 @@ function showPull(res, n){
     const st=fx.querySelector('.stage');
     let inner;
     if (n===1 && res[0].t){ const {m,t}=res[0];
-      inner = `<div class="reveal" style="--rc:${RAR[m.r].c};--tk-hole:var(--card)"><span class="new">延長券！</span><span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR'].indexOf(m.r)+1)} ${m.r}</span>${Tickets.badge(t)}<h3>スクリーンタイム延長券</h3><p>ゲームや動画の時間を <b>${t.min}分</b> のばせる券。使うときは「ガチャ・ずかん」の下の券をスライドしてね。</p>
+      inner = `<div class="reveal" style="--rc:${RAR[m.r].c};--tk-hole:var(--card)"><span class="new">延長券！</span><span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR'].indexOf(m.r)+1)} ${m.r}</span>${Tickets.badge(t)}<h3>スクリーンタイム延長券</h3><p>${t.min<0?'その日は時間を気にせず遊べる <b>無制限</b> の券。':`ゲームや動画の時間を <b>${Tickets.label(t.min)}</b> のばせる券。`}使うときは「ガチャ・ずかん」の下の券をスライドしてね。</p>
         <div class="actions" style="justify-content:center;margin-top:6px">${S.coins>=10?'<button class="go" data-fx="again1">もう1回（10コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div>`;
     } else if (n===1){ const {m,isNew,back}=res[0];
       inner = `<div class="reveal" style="--rc:${RAR[m.r].c}">${isNew?'<span class="new">NEW!</span>':''}<span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR'].indexOf(m.r)+1)} ${m.r}</span>${monSVG(m,true,150)}<h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p>${isNew?'':`<span class="dup">もう持っているので <span class="coin"></span> ${back}コイン に交かんしたよ</span>`}
         <div class="actions" style="justify-content:center;margin-top:6px">${S.coins>=10?'<button class="go" data-fx="again1">もう1回（10コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div>`;
     } else {
       inner = `<div style="display:flex;flex-direction:column;gap:12px;align-items:center;position:relative"><div class="tenlist">${res.map((x,i)=>`<div class="cell" style="--rc:${RAR[x.m.r].c};animation-delay:${i*.08}s">${x.isNew?'<span class="nw">NEW</span>':''}${x.t?Tickets.mini(x.t):monSVG(x.m,true,64)}<span>${x.m.r}</span></div>`).join('')}</div>
-        <div class="reveal" style="--rc:${RAR[br].c};width:min(520px,100%);padding:12px"><p>${res.filter(x=>x.isNew).length}種類が新しく図鑑に入ったよ！${res.some(x=>x.t)?` 延長券 ${res.filter(x=>x.t).length}枚（+${res.reduce((a,x)=>a+(x.t?x.t.min:0),0)}分）ゲット！`:''}${res.some(x=>x.back)?` だぶりは <span class="coin"></span> ${res.reduce((a,x)=>a+x.back,0)}コイン に交かん。`:''}</p>
+        <div class="reveal" style="--rc:${RAR[br].c};width:min(520px,100%);padding:12px"><p>${res.filter(x=>x.isNew).length}種類が新しく図鑑に入ったよ！${res.some(x=>x.t)?` 延長券 ${res.filter(x=>x.t).length}枚（${Tickets.total(res.filter(x=>x.t).map(x=>x.t))}）ゲット！`:''}${res.some(x=>x.back)?` だぶりは <span class="coin"></span> ${res.reduce((a,x)=>a+x.back,0)}コイン に交かん。`:''}</p>
         <div class="actions" style="justify-content:center">${S.coins>=90?'<button class="go" data-fx="again10">もう10連（90コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div></div>`;
     }
     st.innerHTML = `${br==='SSR'?'<div class="rays rainbow"></div>':br==='SR'?'<div class="rays"></div>':''}<div class="burst" style="--c1:${rc}"></div>${inner}`;

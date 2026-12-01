@@ -15,7 +15,8 @@
 (function(){
   'use strict';
   const RARS = ['N','R','SR','SSR'];
-  const DEF = {on:true, rate:20, min:{N:5, R:10, SR:20, SSR:30}};
+  const DEF = {on:true, rate:15, min:{N:30, R:60, SR:120, SSR:-1}};   // -1 ＝ 無制限
+  const MIN_OPTS = [0,5,10,15,20,30,45,60,90,120,180,240,-1];
   const COL = {N:'#5b8fc7', R:'#3fa86a', SR:'#d9a21b', SSR:'#c04fd6'};
   const UNDO_MS = 10000;
   let app = {get:()=>({}), save:()=>{}, toast:()=>{}};
@@ -28,11 +29,18 @@
   const md = ts => { const d = new Date(ts); return `${d.getMonth()+1}/${d.getDate()}`; };
   const mdhm = ts => { const d = new Date(ts); return `${md(ts)} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`; };
   const dayOf = ts => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; };
+  const normMin = (v,d) => Number(v) === -1 ? -1 : clamp(v, 0, 1440, d);
+  // 時間の表示：30分／1時間／1時間30分／無制限
+  const label = m => m < 0 ? '無制限' : m >= 60 ? `${Math.floor(m/60)}時間${m%60 ? m%60+'分' : ''}` : `${m}分`;
+  const bigHTML = m => m < 0 ? '無制限' : m >= 60 && !(m%60) ? `+${m/60}<small>時間</small>` : m >= 60 ? `+${Math.floor(m/60)}<small>時間</small>${m%60}<small>分</small>` : `+${m}<small>分</small>`;
+  // 合計：有限の分を足し、無制限は枚数で添える
+  const total = a => { const inf = a.filter(t=>t.min<0).length, sum = a.reduce((s,t)=>s+(t.min>0?t.min:0),0);
+    return [sum || !inf ? label(sum) : '', inf ? `無制限${inf}枚` : ''].filter(Boolean).join('＋'); };
   const stars = r => '★'.repeat(RARS.indexOf(r)+1);
 
   function cfg(S){
     const c = (S && S.ticketCfg) || {}, m = c.min || {};
-    const min = {}; RARS.forEach(r => min[r] = clamp(m[r], 0, 240, DEF.min[r]));
+    const min = {}; RARS.forEach(r => min[r] = normMin(m[r], DEF.min[r]));
     return {on: c.on !== false, rate: clamp(c.rate, 0, 100, DEF.rate), min};
   }
   function list(S){ if (!Array.isArray(S.tickets)) S.tickets = []; return S.tickets; }
@@ -49,7 +57,7 @@
   function rateText(S){
     const c = cfg(S);
     if (!c.on || !c.rate) return '';
-    return `景品の${c.rate}%は「スクリーンタイム延長券」（N ${c.min.N}分・R ${c.min.R}分・SR ${c.min.SR}分・SSR ${c.min.SSR}分）`;
+    return `景品の${c.rate}%は「スクリーンタイム延長券」（${RARS.filter(r=>c.min[r]).map(r=>`${r} ${label(c.min[r])}`).join('・')}）`;
   }
 
   /* ---------- 見た目 ---------- */
@@ -110,7 +118,7 @@
 #tk-box h2{margin:0;font-size:20px}
 #tk-box p{margin:0;font-size:13px;color:var(--muted,var(--sub,#667))}
 #tk-box label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:700}
-#tk-box input[type=number],#tk-box input[type=password]{font:inherit;font-size:16px;width:7em;padding:6px 8px;border-radius:8px;border:2px solid var(--line,#ccd);background:transparent;color:inherit}
+#tk-box input[type=number],#tk-box select,#tk-box input[type=password]{font:inherit;font-size:16px;width:7em;padding:6px 8px;border-radius:8px;border:2px solid var(--line,#ccd);background:transparent;color:inherit}
 #tk-box input[type=password]{width:100%}
 #tk-box .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #tk-box button{font:inherit;font-weight:900;border-radius:10px;padding:8px 14px;border:2px solid var(--line,#ccd);background:transparent;color:inherit;cursor:pointer}
@@ -125,20 +133,20 @@
 
   function badge(t){
     return `<div class="tk-badge ${t.r}" style="--tc:${COL[t.r]}"><div class="stub"><span>${stars(t.r)}</span><b>${t.r}</b></div>
-      <div class="body"><span class="ttl">スクリーンタイム延長券</span><span class="min">+${t.min}<small>分</small></span></div></div>`;
+      <div class="body"><span class="ttl">スクリーンタイム延長券</span><span class="min">${bigHTML(t.min)}</span></div></div>`;
   }
-  function mini(t){ return `<div class="tk-mini ${t.r}" style="--tc:${COL[t.r]}"><span>延長券</span><b>+${t.min}</b><span>分</span></div>`; }
+  function mini(t){ return `<div class="tk-mini ${t.r}" style="--tc:${COL[t.r]}"><span>延長券</span><b>${t.min<0?"∞":t.min>=60&&!(t.min%60)?"+"+t.min/60:"+"+t.min}</b><span>${t.min<0?"無制限":t.min>=60&&!(t.min%60)?"時間":"分"}</span></div>`; }
 
   function card(t){
     const used = !!t.used, canUndo = used && undo && undo.id === t.id && Date.now() < undo.until;
     return `<div class="tk ${t.r} ${used?'used':''} ${canUndo?'just':''}" style="--tc:${COL[t.r]}" data-tk-id="${esc(t.id)}">
       <div class="top"><div class="stub"><span>${stars(t.r)}</span><b>${t.r}</b></div>
-        <div class="info"><span class="t">スクリーンタイム延長券</span><span class="m">+${t.min}<small>分</small></span><span class="d">${md(t.got)} にゲット</span></div></div>
+        <div class="info"><span class="t">スクリーンタイム延長券</span><span class="m">${bigHTML(t.min)}</span><span class="d">${md(t.got)} にゲット</span></div></div>
       ${used ? `<span class="stamp" aria-hidden="true">使用済み</span>` : ''}
       <div class="foot">${used
         ? `<span class="usedat">${mdhm(t.used)} に使ったよ</span>${canUndo?`<button type="button" class="undo" data-tk-undo="${esc(t.id)}">まちがえた！もどす</button>`:''}`
         : `<div class="tk-slide" data-tk-slide="${esc(t.id)}"><div class="fill"></div><span class="lbl">スライドして使う ≫</span>
-            <button type="button" class="thumb" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${t.min}分の延長券を使う（右へスライド）">▶</button></div>`}
+            <button type="button" class="thumb" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${label(t.min)}の延長券を使う（右へスライド）">▶</button></div>`}
       </div></div>`;
   }
 
@@ -147,11 +155,10 @@
     const shown = filter==='unused' ? un.slice().sort((x,y)=>y.got-x.got)
                 : filter==='used' ? us.slice().sort((x,y)=>y.used-x.used)
                 : un.slice().sort((x,y)=>y.got-x.got).concat(us.slice().sort((x,y)=>y.used-x.used));
-    const sum = un.reduce((s,t)=>s+t.min, 0);
     const c = cfg(S);
     const empty = filter==='used' ? 'まだ使った券はないよ。' : a.length ? '未使用の券はないよ。ガチャでねらおう！' : (c.on && c.rate ? 'ガチャを回すと、ときどき延長券が出るよ！' : 'いまは延長券はお休み中です。');
     return `<section id="tk-sec" aria-label="スクリーンタイム延長券">
-      <div class="tk-h"><h2>スクリーンタイム延長券</h2><span class="tk-sum">未使用 <b>${un.length}</b>枚（合計 <b>${sum}</b>分）・使用済み ${us.length}枚</span></div>
+      <div class="tk-h"><h2>スクリーンタイム延長券</h2><span class="tk-sum">未使用 <b>${un.length}</b>枚（合計 <b>${esc(total(un))}</b>）・使用済み ${us.length}枚</span></div>
       <div class="tk-tabs" role="group" aria-label="表示する券">${[['unused',`未使用（${un.length}）`],['used',`使用済み（${us.length}）`],['all','ぜんぶ']].map(([k,l])=>`<button type="button" data-tk-filter="${k}" aria-pressed="${filter===k}">${l}</button>`).join('')}</div>
       ${shown.length ? `<div class="tk-grid">${shown.map(card).join('')}</div>` : `<div class="tk-empty">${empty}</div>`}
       <p class="tk-empty" style="padding:0">使うときは、おうちの人に見せてからスライドしてね。右はしまでスライドすると「使用済み」になるよ（まちがえたときは10秒以内なら「もどす」が押せるよ）。</p>
@@ -168,7 +175,7 @@
   function reportLine(S){
     const a = list(S); if (!a.length) return '';
     const un = a.filter(t=>!t.used), today = dayOf(Date.now()), ut = a.filter(t=>t.used && dayOf(t.used)===today);
-    return `延長券：未使用 ${un.length}枚（${un.reduce((s,t)=>s+t.min,0)}分）` + (ut.length ? `、今日使った ${ut.length}枚（${ut.reduce((s,t)=>s+t.min,0)}分）` : '');
+    return `延長券：未使用 ${un.length}枚（${total(un)}）` + (ut.length ? `、今日使った ${ut.length}枚（${total(ut)}）` : '');
   }
 
   /* ---------- 使う・もどす ---------- */
@@ -179,7 +186,7 @@
     setTimeout(()=>{ if (undo && undo.id===id && Date.now() >= undo.until) { undo = null; refresh(); } }, UNDO_MS + 50);
     if (filter === 'unused') filter = 'all';
     refresh();
-    app.toast(`+${t.min}分の延長券を使ったよ！おうちの人に見せてね`);
+    app.toast(`${t.min<0?'無制限':'+'+label(t.min)}の延長券を使ったよ！おうちの人に見せてね`);
   }
   function undoTicket(id){
     const S = app.get(), t = list(S).find(x=>x.id===id);
@@ -281,18 +288,18 @@
       <form id="tk-cf" style="display:flex;flex-direction:column;gap:12px">
       <label><span>ガチャで延長券を出す</span><input type="checkbox" id="tk-on" ${c.on?'checked':''}></label>
       <label for="tk-rate"><span>景品が延長券になる割合（%）</span><input type="number" id="tk-rate" min="0" max="100" step="1" value="${c.rate}"></label>
-      <fieldset><legend>レア度ごとの延長時間（分）</legend>
-        ${RARS.map(r=>`<label for="tk-m-${r}"><span>${stars(r)} ${r}</span><input type="number" id="tk-m-${r}" min="0" max="240" step="1" value="${c.min[r]}"></label>`).join('')}
-        <p>0分にしたレア度では延長券は出ません。変えた時間は、これから出る券に使われます（持っている券の時間は変わりません）。</p>
+      <fieldset><legend>レア度ごとの延長時間</legend>
+        ${RARS.map(r=>`<label for="tk-m-${r}"><span>${stars(r)} ${r}</span><select id="tk-m-${r}">${(MIN_OPTS.includes(c.min[r])?MIN_OPTS:MIN_OPTS.concat(c.min[r]).sort((a,b)=>(a<0?1e9:a)-(b<0?1e9:b))).map(v=>`<option value="${v}" ${v===c.min[r]?'selected':''}>${v===0?'出さない':label(v)}</option>`).join('')}</select></label>`).join('')}
+        <p>「出さない」にしたレア度では延長券は出ません。変えた時間は、これから出る券に使われます（持っている券の時間は変わりません）。</p>
       </fieldset>
       <div class="row"><button type="button" data-x>やめる</button><button type="submit" class="main">保存</button></div></form>
       ${used.length ? `<fieldset><legend>使用済みの券を未使用にもどす</legend><p>まちがえて使ったときだけ、もどしてください。</p>
-        <div class="used-list">${used.map(t=>`<div><span>${t.r} +${t.min}分（${mdhm(t.used)}に使用）</span><button type="button" data-tk-restore="${esc(t.id)}">もどす</button></div>`).join('')}</div></fieldset>` : ''}`);
+        <div class="used-list">${used.map(t=>`<div><span>${t.r} ${label(t.min)}（${mdhm(t.used)}に使用）</span><button type="button" data-tk-restore="${esc(t.id)}">もどす</button></div>`).join('')}</div></fieldset>` : ''}`);
     o.querySelector('[data-x]').onclick = closeOv;
     o.querySelector('#tk-cf').onsubmit = e=>{
       e.preventDefault();
       const S2 = app.get(), min = {};
-      RARS.forEach(r=> min[r] = clamp(o.querySelector('#tk-m-'+r).value, 0, 240, DEF.min[r]));
+      RARS.forEach(r=> min[r] = normMin(o.querySelector('#tk-m-'+r).value, DEF.min[r]));
       S2.ticketCfg = {on: o.querySelector('#tk-on').checked, rate: clamp(o.querySelector('#tk-rate').value, 0, 100, DEF.rate), min};
       app.save(); closeOv(); refresh();
       document.dispatchEvent(new CustomEvent('tickets-config'));
@@ -321,5 +328,5 @@
     });
   }
 
-  window.Tickets = {init, parentState, parentCheck, roll, remove, badge, mini, section, refresh, rateText, reportLine, cfg, COL};
+  window.Tickets = {init, label, total, parentState, parentCheck, roll, remove, badge, mini, section, refresh, rateText, reportLine, cfg, COL};
 })();
