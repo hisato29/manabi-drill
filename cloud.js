@@ -95,7 +95,7 @@ function openAccount(){
     <p class="small">最後に保存：${lastSaved?new Date(lastSaved).toLocaleString('ja-JP'):'まだ'}</p>
     <div class="row"><button type="button" id="cl-out">ログアウト</button><button class="main" type="button" id="cl-x">とじる</button></div>`);
   o.querySelector('#cl-x').onclick=closeOv;
-  o.querySelector('#cl-out').onclick=async()=>{ await fb.signOut(); closeOv(); };
+  o.querySelector('#cl-out').onclick=async()=>{ closeOv(); await fb.signOut(); };
 }
 function bar(text, label, fn){
   document.getElementById('cl-bar')?.remove();
@@ -183,10 +183,27 @@ async function loadPlan(){
     for(const k of KEYS){ const j=doc.apps[k]; if(typeof j==='string'){ rawSet.call(localStorage,'ai-plan:'+k,j); window.dispatchEvent(new CustomEvent('ai-plan',{detail:{key:k}})); } }
   }catch(e){ console.warn('[cloud] plan load failed', e); }
 }
+/* ---------- ログイン必須と、IDごとのページ振り分け ---------- */
+// ID → その子のページ。ここにないID（コーチなど）はどのページでも開ける
+export const ROUTES = { shusuke:'c1.html', sosuke:'g4.html' };
+const LOGIN_PAGE = 'index.html';
+const hideCss = document.createElement('style');
+hideCss.textContent = 'body{visibility:hidden!important}';
+function lock(){ if (configured && KEYS.length) document.head.appendChild(hideCss); }
+function unlock(){ hideCss.remove(); }
+function here(){ return location.pathname.split('/').pop() || 'index.html'; }
+function goLogin(){ reloading=true; location.replace(LOGIN_PAGE); }
+lock();
+
 async function onUser(u){
   unsub.splice(0).forEach(f=>f&&f());
   user=u;
-  if(!u){ setBtn('','ログイン'); return; }
+  if(!u){ goLogin(); return; }
+  const id=(u.email||'').split('@')[0].toLowerCase();
+  const to=ROUTES[id];
+  if (to && here()!==to) { reloading=true; location.replace(to); return; }
+  try { rawSet.call(localStorage, 'cloud-last-user', id); } catch(e){}
+  unlock();
   setBtn('busy','同期中…');
   const firstLink = meta.uid !== u.uid;
   if (firstLink) { meta={uid:u.uid, keys:{}}; writeMeta(meta); }
@@ -200,7 +217,7 @@ async function onUser(u){
 
 async function start(){
   ui();
-  if (!configured || !KEYS.length) { btn.remove(); return; }
+  if (!configured || !KEYS.length) { btn.remove(); unlock(); return; }
   try {
     const [{initializeApp},A,F] = await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
     const app=initializeApp(firebaseConfig), auth=A.getAuth(app), db=F.getFirestore(app);
@@ -224,6 +241,12 @@ async function start(){
     addEventListener('online', ()=>{ if(user) KEYS.forEach(k=>{ if(dirty(k)) push(k); }); });
     document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') loadPlan(); });
     document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden' && user) Object.keys(timers).forEach(k=>{ clearTimeout(timers[k]); if(dirty(k)) push(k); }); });
-  } catch(e) { console.warn('[cloud] init failed', e); setBtn('err','オフライン'); }
+  } catch(e) {
+    console.warn('[cloud] init failed', e); setBtn('err','オフライン');
+    // ネットにつながらないとき：この端末で前にログインしていれば、端末の記録でそのまま使える
+    let last=null; try { last=rawGet.call(localStorage,'cloud-last-user'); } catch(_){}
+    if (last) { unlock(); return; }
+    unlock(); document.body.innerHTML='<main style="padding:40px 16px;text-align:center;font:700 18px/1.7 sans-serif">インターネットにつないでから、もう一度ひらいてね。</main>';
+  }
 }
 if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', start); else start();
