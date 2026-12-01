@@ -17,6 +17,8 @@ const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const META = 'cloud-sync-meta'; // {uid, keys:{[key]:{rev, h(最後に同期した内容のハッシュ), at(この端末で変えた時刻)}}}
 
 const configured = firebaseConfig && firebaseConfig.apiKey && firebaseConfig.projectId;
+// アプリ側から使う小さな窓口（延長券の「おうちの人の設定」で、ログインのあいことばを確かめる）
+window.manabiCloud = { configured: !!configured };
 
 /* ---------- メタ情報（この端末がどこまで同期したか） ---------- */
 const rawSet = Storage.prototype.setItem;
@@ -235,6 +237,12 @@ async function start(){
       }),
       plan:async(uid,day)=>{ const s=await F.getDoc(F.doc(db,'users',uid,'plans',day)); return s.exists()?s.data():null; },
       watch:(uid,key,cb)=>F.onSnapshot(ref(uid,key), s=>cb(s.exists()?s.data():null), ()=>{}),
+    };
+    // あいことばの確認（ログイン中のIDで再認証するだけ。ログイン状態は変わらない）
+    window.manabiCloud.verify = async pw => {
+      const u = auth.currentUser; if (!u) throw Object.assign(new Error('not signed in'), {code:'auth/no-user'});
+      await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, pw));
+      return true;
     };
     A.onAuthStateChanged(auth, onUser);
     // ネットがもどったら未送信分を送る
