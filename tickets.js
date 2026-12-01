@@ -238,11 +238,26 @@
     o.addEventListener('keydown', e=>{ if (e.key === 'Escape') closeOv(); });
     document.body.appendChild(o); return o;
   }
-  function openParent(){
-    if (Date.now() < unlockedUntil) return parentForm();
+  /* おうちの人の確認（延長券・追加練習の上限など、おうちの人の設定すべてで使う）
+     'open'＝確認いらない（5分以内に確認ずみ／クラウドを使っていない）、'need'＝あいことばが必要、'offline'＝確認できない */
+  function parentState(){
+    if (Date.now() < unlockedUntil) return 'open';
     const mc = window.manabiCloud, hasCloud = !!document.querySelector('script[src*="cloud.js"]');
-    if (!hasCloud || (mc && mc.configured === false)) return parentForm();   // クラウドを使っていない（手元で開いた）とき
-    if (!mc || !mc.verify) {
+    if (!hasCloud || (mc && mc.configured === false)) return 'open';
+    return mc && mc.verify ? 'need' : 'offline';
+  }
+  async function parentCheck(pw){
+    const st = parentState();
+    if (st === 'open') return true;
+    if (st === 'offline') throw new Error('インターネットにつないで、ログインしてからためしてください。');
+    try { await window.manabiCloud.verify(pw || ''); unlockedUntil = Date.now() + 5*60*1000; return true; }
+    catch(err){ const c = (err && err.code) || '';
+      throw new Error(/network/i.test(c) ? 'インターネットにつながっていません。' : /too-many/i.test(c) ? '何度もまちがえたので、しばらく待ってからためしてください。' : 'あいことばがちがいます。'); }
+  }
+  function openParent(){
+    const st = parentState();
+    if (st === 'open') return parentForm();
+    if (st === 'offline') {
       const o = overlay(`<h2>おうちの人の設定</h2><p>インターネットにつないで、ログインしてから開いてください。</p><div class="row"><button type="button" class="main" data-x>とじる</button></div>`);
       o.querySelector('[data-x]').onclick = closeOv; return;
     }
@@ -255,8 +270,8 @@
     o.querySelector('#tk-f').onsubmit = async e=>{
       e.preventDefault();
       const msg = o.querySelector('#tk-msg'); msg.textContent = 'たしかめています…';
-      try { await mc.verify(o.querySelector('#tk-pw').value); unlockedUntil = Date.now() + 5*60*1000; parentForm(); }
-      catch(err){ msg.textContent = /network/i.test((err && err.code) || '') ? 'インターネットにつながっていません。' : /too-many/i.test((err && err.code) || '') ? '何度もまちがえたので、しばらく待ってからためしてください。' : 'あいことばがちがいます。'; }
+      try { await parentCheck(o.querySelector('#tk-pw').value); parentForm(); }
+      catch(err){ msg.textContent = err.message; }
     };
   }
   function parentForm(){
@@ -306,5 +321,5 @@
     });
   }
 
-  window.Tickets = {init, roll, remove, badge, mini, section, refresh, rateText, reportLine, cfg, COL};
+  window.Tickets = {init, parentState, parentCheck, roll, remove, badge, mini, section, refresh, rateText, reportLine, cfg, COL};
 })();

@@ -563,14 +563,13 @@ function lastStudyDay(){const ks=Object.keys(S.log).filter(k=>k<today()).sort();
 const PART_N={math:24,eng:20,jpn:18}; // 合計62問 ≒ 1時間（数学は入力式が多いので長め）
 const GOAL_MIN=60;
 /* ====== 追加練習の上限（おうちの人が「設定」で変える。きょうのメニューは数えない） ======
-   S.extraMax: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付,n:きょうやった数}／S.parentPin: 番号のハッシュ */
+   S.extraMax: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付,n:きょうやった数}（変えるときはおうちの人のあいことばで確認。Tickets.parentCheck）*/
 const EXTRA_DEF=3;
 const EXTRA_OPTS=[[0,'追加練習なし（メニューだけ）'],[1,'1セット'],[2,'2セット'],[3,'3セット'],[4,'4セット'],[5,'5セット'],[-1,'制限なし']];
 function extraMax(){return typeof S.extraMax==='number'?S.extraMax:EXTRA_DEF;}
 function extraUsed(){return S.extra&&S.extra.d===today()?S.extra.n:0;}
 function extraLeft(){const m=extraMax();return m<0?Infinity:Math.max(0,m-extraUsed());}
 function useExtra(k){const d=today();if(!S.extra||S.extra.d!==d)S.extra={d,n:0};S.extra.n=Math.max(0,S.extra.n+k);save();}
-function pinHash(p){let h=5381;for(const c of 'manabi-pin:'+p)h=((h*33)^c.charCodeAt(0))>>>0;return h.toString(36);}
 function extraLabel(m){return (EXTRA_OPTS.find(o=>o[0]===m)||[0,m+'セット'])[1];}
 function extraLine(){return extraMax()<0?'':extraLeft()>0?`追加練習（練習・復習・もう一回）は、きょうはあと <b class="num">${extraLeft()}</b> セット`:'追加練習はきょうの分をやりきった！また明日。';}
 function showExtraDone(){
@@ -882,7 +881,7 @@ function vSettings(){
   </section>
   <section class="panel" style="margin-top:16px"><h3>おうちの人の設定</h3>
    <p>追加練習（きょうのメニュー以外の練習・復習・「もう一回」）は <b>1日 ${esc(extraLabel(extraMax()))}${extraMax()>0?'まで':''}</b>。きょうは ${extraUsed()} セットやりました。</p>
-   <p class="small muted">やりすぎてあきないように、1日にできる回数を決めています。きょうのメニューはいつでもできます。変えるには、おうちの人の4けたの番号が必要です。</p>
+   <p class="small muted">やりすぎてあきないように、1日にできる回数を決めています。きょうのメニューはいつでもできます。変えるには、おうちの人のあいことば（ログインのパスワード）が必要です。</p>
    <div id="parentArea"><button class="btn sm ghost" data-act="parent">上限を変える（おうちの人用）</button></div>
   </section>
   <section class="panel" style="margin-top:16px"><h3>記録のバックアップ</h3>
@@ -907,16 +906,15 @@ function bindSettings(){
   $('#reset1').onclick=()=>{$('#reset-area').innerHTML='<span class="small">本当に消しますか？</span><button class="btn sm" id="reset2" style="background:var(--ng)">消す</button><button class="btn sm ghost" id="reset0">やめる</button>';
     $('#reset2').onclick=()=>{S=blank();save();toast('リセットしました');go('home');};$('#reset0').onclick=()=>render();};}
 
-function parentForm(){const first=!S.parentPin;
-  $('#parentArea').innerHTML=`<div style="display:flex;flex-direction:column;gap:10px">${first?'<p class="note">はじめての設定です。おうちの人だけが知っている4けたの番号を決めてください（次からこの番号で変更できます）。</p>':''}
-   <div class="setrow"><label for="pin">${first?'新しい番号':'番号'}</label><input type="password" id="pin" inputmode="numeric" maxlength="4" autocomplete="off" style="font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);min-width:0;max-width:8em"></div>
+function parentForm(){const st=Tickets.parentState();
+  if(st==='offline'){$('#parentArea').innerHTML='<p class="note">インターネットにつないで、ログインしてから変えてください。</p>';return;}
+  $('#parentArea').innerHTML=`<div style="display:flex;flex-direction:column;gap:10px">
+   ${st==='need'?'<div class="setrow"><label for="pin">あいことば</label><input type="password" id="pin" autocomplete="current-password" placeholder="ログインのパスワード" style="font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);min-width:0;max-width:14em"></div>':''}
    <div class="setrow"><label for="set-extra">上限</label><select id="set-extra">${EXTRA_OPTS.map(([v,l])=>`<option value="${v}" ${v===extraMax()?'selected':''}>${l}</option>`).join('')}</select></div>
-   <div class="row"><button class="btn sm" data-act="parent-save">保存</button><span class="small" id="pinMsg" aria-live="polite"></span></div></div>`;$('#pin').focus();}
-function parentSave(){const pin=$('#pin').value.trim(),msg=t=>{$('#pinMsg').textContent=t;};
-  if(!/^\d{4}$/.test(pin))return msg('4けたの数字を入れてください');
-  if(S.parentPin&&S.parentPin!==pinHash(pin))return msg('番号がちがいます');
-  if(!S.parentPin)S.parentPin=pinHash(pin);
-  S.extraMax=Number($('#set-extra').value);save();toast('追加練習の上限を「'+extraLabel(S.extraMax)+'」にしました');render();}
+   <div class="row"><button class="btn sm" data-act="parent-save">保存</button><span class="small" id="pinMsg" aria-live="polite"></span></div></div>`;($('#pin')||$('#set-extra')).focus();}
+async function parentSave(){const msg=t=>{$('#pinMsg').textContent=t;},v=Number($('#set-extra').value);msg('たしかめています…');
+  try{await Tickets.parentCheck($('#pin')?$('#pin').value:'');}catch(e){return msg(e.message);}
+  S.extraMax=v;save();toast('追加練習の上限を「'+extraLabel(S.extraMax)+'」にしました');render();}
 
 /* ====== 親への報告 ====== */
 function reportText(){

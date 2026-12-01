@@ -574,14 +574,13 @@ let storageOk = true;
 function save(){ S.updatedAt = Date.now(); try { localStorage.setItem(LS_KEY, JSON.stringify(S)); storageOk = true; } catch(e){ storageOk = false; } }
 
 /* ---------- 追加練習の上限（おうちの人が「せってい」で変える。今日のメニューは数えない） ----------
-   S.extraMax: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付, n:今日やった数}／S.parentPin: 番号のハッシュ */
+   S.extraMax: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付, n:今日やった数}（変えるときはおうちの人のあいことばで確認。Tickets.parentCheck）*/
 const EXTRA_DEF = 2;
 const EXTRA_OPTS = [[0,'追加練習なし（メニューだけ）'],[1,'1セット'],[2,'2セット'],[3,'3セット'],[4,'4セット'],[5,'5セット'],[-1,'制限なし']];
 function extraMax(){ return typeof S.extraMax==='number' ? S.extraMax : EXTRA_DEF; }
 function extraUsed(){ return S.extra && S.extra.d===dayKey() ? S.extra.n : 0; }
 function extraLeft(){ const m=extraMax(); return m<0 ? Infinity : Math.max(0, m-extraUsed()); }
 function useExtra(k){ const d=dayKey(); if (!S.extra || S.extra.d!==d) S.extra={d,n:0}; S.extra.n=Math.max(0,S.extra.n+k); save(); }
-function pinHash(p){ let h=5381; for (const c of 'manabi-pin:'+p) h=((h*33)^c.charCodeAt(0))>>>0; return h.toString(36); }
 function extraLabel(m){ return (EXTRA_OPTS.find(o=>o[0]===m)||[0,m+'セット'])[1]; }
 function showExtraDone(){
   const fx=document.createElement('div'); fx.className='fx';
@@ -915,25 +914,24 @@ function renderSettings(){
   </div></section>
   <section class="card" style="margin-top:16px;display:flex;flex-direction:column;gap:10px"><h2 style="font-size:18px">おうちの人の設定</h2>
     <p style="margin:0">追加練習（今日のメニューが終わったあとの「もう1セット」、単元の練習、まちがいのやり直し）は <b>1日 ${esc(extraLabel(extraMax()))}${extraMax()>0?'まで':''}</b>。きょうは ${extraUsed()} セットやりました。</p>
-    <p class="note" style="margin:0">やりすぎてあきないように、1日にできる回数を決めています。今日のメニューはいつでもできます。変えるには、おうちの人の4けたの番号が必要です。</p>
+    <p class="note" style="margin:0">やりすぎてあきないように、1日にできる回数を決めています。今日のメニューはいつでもできます。変えるには、おうちの人のあいことば（ログインのパスワード）が必要です。</p>
     <div id="parentArea"><button class="go ghost" data-act="parent">上限を変える（おうちの人用）</button></div>
   </section>`;
 }
 function parentForm(){
-  const first=!S.parentPin;
+  const st=Tickets.parentState();
+  if (st==='offline'){ $('#parentArea').innerHTML='<p class="note" style="margin:0">インターネットにつないで、ログインしてから変えてください。</p>'; return; }
   $('#parentArea').innerHTML = `<div class="form">
-    ${first?'<p class="note" style="margin:0">はじめての設定です。おうちの人だけが知っている4けたの番号を決めてください（次からこの番号で変更できます）。</p>':''}
-    <label for="pin">${first?'新しい番号（4けた）':'おうちの人の番号'}<input type="password" id="pin" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+    ${st==='need'?'<label for="pin">おうちの人のあいことば（ログインのパスワード）<input type="password" id="pin" autocomplete="current-password"></label>':''}
     <label for="set-extra">追加練習の上限（1日）<select id="set-extra">${EXTRA_OPTS.map(([v,l])=>`<option value="${v}" ${v===extraMax()?'selected':''}>${l}</option>`).join('')}</select></label>
     <div class="actions"><button class="go" data-act="parent-save">保存</button><span class="small" id="pinMsg" aria-live="polite"></span></div></div>`;
-  $('#pin').focus();
+  ($('#pin')||$('#set-extra')).focus();
 }
-function parentSave(){
-  const pin=$('#pin').value.trim(), msg=t=>{ $('#pinMsg').textContent=t; };
-  if (!/^\d{4}$/.test(pin)) return msg('4けたの数字を入れてください');
-  if (S.parentPin && S.parentPin!==pinHash(pin)) return msg('番号がちがいます');
-  if (!S.parentPin) S.parentPin=pinHash(pin);
-  S.extraMax=Number($('#set-extra').value); save(); toast('追加練習の上限を「'+extraLabel(S.extraMax)+'」にしました'); render();
+async function parentSave(){
+  const msg=t=>{ $('#pinMsg').textContent=t; }, v=Number($('#set-extra').value);
+  msg('たしかめています…');
+  try { await Tickets.parentCheck($('#pin')?$('#pin').value:''); } catch(e){ return msg(e.message); }
+  S.extraMax=v; save(); toast('追加練習の上限を「'+extraLabel(S.extraMax)+'」にしました'); render();
 }
 
 /* ---------- おうちの人への送信（GitHub Pages で使う時だけ） ---------- */
