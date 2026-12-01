@@ -1,0 +1,229 @@
+/* =========================================================
+   クラウド同期（Firebase Authentication + Cloud Firestore）
+   - アプリ本体はこれまでどおり localStorage に保存する
+   - このファイルが localStorage の学習記録をクラウドへ写し、
+     別の端末（スマホ・PC）で同じ記録を使えるようにする
+   - firebase-config.js が空のままなら何もしない（今までどおり動く）
+   ========================================================= */
+import firebaseConfig from './firebase-config.js';
+
+// 同期する localStorage のキー。HTML 側の <script src="cloud.js" data-keys="..."> で指定する
+// （小4: mainichi-drill-g4 / 中1: chu1-manabi-v1）
+const KEYS = ((document.querySelector('script[src*="cloud.js"]')||{}).dataset||{}).keys?.split(',').map(s=>s.trim()).filter(Boolean) || [];
+const isKey = k => KEYS.includes(k);
+// ログインIDをメールアドレスの形に変える（Firebase のメール/パスワード方式を使うため）
+const ID_DOMAIN = 'manabi.example.com';
+const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
+const META = 'cloud-sync-meta'; // {uid, keys:{[key]:{rev, h(最後に同期した内容のハッシュ), at(この端末で変えた時刻)}}}
+
+const configured = firebaseConfig && firebaseConfig.apiKey && firebaseConfig.projectId;
+
+/* ---------- メタ情報（この端末がどこまで同期したか） ---------- */
+const rawSet = Storage.prototype.setItem;
+const rawGet = Storage.prototype.getItem;
+function readMeta(){ try { return JSON.parse(rawGet.call(localStorage, META)) || {keys:{}}; } catch(e){ return {keys:{}}; } }
+function writeMeta(m){ try { rawSet.call(localStorage, META, JSON.stringify(m)); } catch(e){} }
+let meta = readMeta(); meta.keys = meta.keys || {};
+
+/* ---------- 画面（右下の小さなボタンとログイン窓） ---------- */
+const css = `
+#cl-btn{position:fixed;right:max(10px,env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:50;
+  display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:999px;border:1.5px solid #cfdae5;background:#fff;color:#1d3557;
+  font:700 13px/1 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer;opacity:.92}
+#cl-btn.mini{width:30px;height:30px;padding:0;justify-content:center;opacity:.8}#cl-btn.mini .t{display:none}
+#cl-btn .dot{width:9px;height:9px;border-radius:50%;background:#9aa9b6}
+#cl-btn.ok .dot{background:#2f9e5b} #cl-btn.busy .dot{background:#e0a020} #cl-btn.err .dot{background:#d0453a}
+#cl-ov{position:fixed;inset:0;z-index:60;background:rgba(10,20,30,.55);display:grid;place-items:center;padding:16px}
+#cl-box{width:min(380px,100%);box-sizing:border-box;background:#fff;color:#1d3557;border-radius:16px;padding:22px 20px;
+  font:500 15px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#cl-box h2{margin:0 0 6px;font-size:20px;font-weight:900}
+#cl-box p{margin:0 0 12px;color:#5b6f86;font-size:14px}
+#cl-box label{display:block;font-weight:700;margin:10px 0 4px}
+#cl-box input{width:100%;box-sizing:border-box;font:inherit;font-size:18px;padding:10px 12px;border:2px solid #cfdae5;border-radius:10px;background:#f8faf6;color:#1d3557}
+#cl-box .row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+#cl-box button{font:inherit;font-weight:900;border-radius:10px;padding:10px 16px;border:1.5px solid #cfdae5;background:#fff;color:#1d3557;cursor:pointer}
+#cl-box button.main{background:#2668a8;border-color:#2668a8;color:#fff;flex:1}
+#cl-box .msg{min-height:1.4em;color:#d0453a;font-size:14px;margin-top:8px}
+#cl-bar{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:55;width:min(92vw,420px);box-sizing:border-box;
+  background:#1d3557;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;
+  font:700 14px/1.4 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#cl-bar button{font:inherit;border:none;border-radius:8px;padding:6px 12px;background:#fff;color:#1d3557;cursor:pointer;white-space:nowrap}
+@media (prefers-color-scheme:dark){#cl-btn,#cl-box,#cl-box button:not(.main){background:#192a34;color:#e7eff4;border-color:#2c4352}#cl-box input{background:#132028;color:#e7eff4;border-color:#2c4352}#cl-box p{color:#9db1c0}}
+@media print{#cl-btn,#cl-bar{display:none}}`;
+function el(html){ const d=document.createElement('div'); d.innerHTML=html.trim(); return d.firstChild; }
+let btn;
+function ui(){
+  if (btn) return;
+  const st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
+  btn=el('<button id="cl-btn" type="button" aria-label="クラウド保存"><span class="dot"></span><span class="t">ログイン</span></button>');
+  document.body.appendChild(btn);
+  btn.addEventListener('click', ()=> user ? openAccount() : openLogin());
+}
+let miniT;
+function setBtn(state, text){
+  if(!btn) return; btn.className=state||''; btn.querySelector('.t').textContent=text; btn.title=text;
+  clearTimeout(miniT); if(state==='ok') miniT=setTimeout(()=>btn.classList.add('mini'),3000); // 同期できたら小さな丸だけにする
+}
+function closeOv(){ const o=document.getElementById('cl-ov'); if(o) o.remove(); }
+function overlay(inner){
+  closeOv();
+  const o=el(`<div id="cl-ov" role="dialog" aria-modal="true"><div id="cl-box">${inner}</div></div>`);
+  o.addEventListener('click', e=>{ if(e.target===o) closeOv(); });
+  document.body.appendChild(o); return o;
+}
+function openLogin(){
+  const o=overlay(`<h2>ログイン</h2>
+    <p>ログインすると、記録がクラウドに保存されて、スマホでもPCでも同じ記録でつづきができるよ。</p>
+    <form id="cl-f"><label for="cl-id">ID</label><input id="cl-id" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+    <label for="cl-pw">あいことば</label><input id="cl-pw" type="password" autocomplete="current-password" required>
+    <div class="msg" id="cl-msg"></div>
+    <div class="row"><button type="button" id="cl-x">あとで</button><button class="main" type="submit">ログイン</button></div></form>`);
+  o.querySelector('#cl-x').onclick=closeOv;
+  o.querySelector('#cl-id').focus();
+  o.querySelector('#cl-f').onsubmit=async e=>{
+    e.preventDefault();
+    const id=o.querySelector('#cl-id').value.trim().toLowerCase(), pw=o.querySelector('#cl-pw').value;
+    const msg=o.querySelector('#cl-msg'); msg.textContent='ログイン中…';
+    try { await fb.signIn(id.includes('@')?id:`${id}@${ID_DOMAIN}`, pw); closeOv(); }
+    catch(err){ msg.textContent = /network/i.test(err.code||'') ? 'ネットにつながっていないみたい。' : 'IDかあいことばがちがうよ。'; }
+  };
+}
+function openAccount(){
+  const id=(user.email||'').replace('@'+ID_DOMAIN,'');
+  const o=overlay(`<h2>クラウド保存</h2>
+    <p><b>${id}</b> でログイン中。記録は自動でクラウドに保存されているよ。</p>
+    <p class="small">最後に保存：${lastSaved?new Date(lastSaved).toLocaleString('ja-JP'):'まだ'}</p>
+    <div class="row"><button type="button" id="cl-out">ログアウト</button><button class="main" type="button" id="cl-x">とじる</button></div>`);
+  o.querySelector('#cl-x').onclick=closeOv;
+  o.querySelector('#cl-out').onclick=async()=>{ await fb.signOut(); closeOv(); };
+}
+function bar(text, label, fn){
+  document.getElementById('cl-bar')?.remove();
+  const b=el(`<div id="cl-bar" role="status"><span>${text}</span>${label?`<button type="button">${label}</button>`:''}</div>`);
+  if(label) b.querySelector('button').onclick=fn; else setTimeout(()=>b.remove(),4000);
+  document.body.appendChild(b);
+}
+
+/* ---------- 同期の本体 ---------- */
+let fb=null, user=null, lastSaved=0, reloading=false;
+const timers={}, unsub=[];
+function km(key){ return meta.keys[key] || (meta.keys[key]={rev:0,h:''}); }
+function hash(s){ let h=5381; for(let i=0;i<(s||'').length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return (s==null?'n':'')+h.toString(36)+':'+(s||'').length; }
+function dirty(key){ const m=km(key); return hash(rawGet.call(localStorage,key)) !== m.h; }
+
+// アプリが保存したら、印をつけてクラウドへ送る（2秒まとめて）
+Storage.prototype.setItem = function(k, v){
+  if (this===localStorage && isKey(k)) {
+    if (reloading) return;                 // 読みこみ直し中は古い画面からの保存を止める
+    rawSet.call(this, k, v);
+    km(k).at=Date.now(); writeMeta(meta);
+    if (user) { clearTimeout(timers[k]); timers[k]=setTimeout(()=>push(k), 2000); }
+    return;
+  }
+  return rawSet.call(this, k, v);
+};
+
+function useCloud(key, doc){
+  // クラウドの記録をこの端末に入れて、画面を読みこみ直す
+  rawSet.call(localStorage, key, doc.json);
+  meta.keys[key]={rev:doc.rev, h:hash(doc.json), at:doc.at||0}; writeMeta(meta);
+  reloading=true; location.reload();
+}
+async function push(key){
+  if(!user||reloading) return;
+  const json=rawGet.call(localStorage,key); if(json==null) return;
+  const m=km(key);
+  setBtn('busy','保存中…');
+  try{
+    const r = await fb.save(user.uid, key, json, m.rev);
+    if (r.conflict) { // ほかの端末が先に保存していた
+      if ((r.doc.at||0) > (m.at||0)) { setBtn('ok','同期ずみ'); bar('別の端末の記録のほうが新しいので、そちらを読みこみます。'); setTimeout(()=>useCloud(key,r.doc),1500); return; }
+      m.rev=r.doc.rev; writeMeta(meta); return push(key);
+    }
+    m.rev=r.rev; m.h=hash(json); writeMeta(meta);
+    lastSaved=Date.now(); setBtn('ok','保存ずみ');
+  }catch(e){ console.warn('[cloud] save failed', e); setBtn('err','オフライン'); }
+}
+async function syncKey(key, firstLink){
+  const doc = await fb.load(user.uid, key);
+  const m = km(key), local = rawGet.call(localStorage, key);
+  if (!doc) { if (local!=null) await push(key); return; }
+  if (firstLink) {
+    // この端末で初めてログイン：クラウドの記録を使う（端末の記録は念のため残す）
+    if (local!=null && local!==doc.json) rawSet.call(localStorage, key+'.before-cloud', local);
+    if (local!==doc.json) return useCloud(key, doc);
+    m.rev=doc.rev; m.h=hash(doc.json); writeMeta(meta); return;
+  }
+  const d = dirty(key);
+  if (d && !m.at) m.at = Date.now();
+  if (doc.rev > m.rev) {
+    if (!d || (doc.at||0) > (m.at||0)) return useCloud(key, doc);
+    m.rev = doc.rev;  // この端末の方が新しい → 上書き
+  }
+  if (d) await push(key);
+}
+function watch(key){
+  unsub.push(fb.watch(user.uid, key, doc=>{
+    if (!doc || reloading) return;
+    const m=km(key);
+    if (doc.rev > m.rev && doc.json !== rawGet.call(localStorage,key)) {
+      bar('別の端末で記録が進んだよ。', '読みこむ', ()=>useCloud(key, doc));
+    }
+  }));
+}
+/* ---------- 翌日の問題セット（毎晩コーチが users/{uid}/plans/{日付} に書く） ---------- */
+let planDay='';
+function localDay(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+async function loadPlan(){
+  if(!user||reloading) return;
+  const day=localDay(); if(day===planDay) return;
+  try{
+    const doc=await fb.plan(user.uid, day); planDay=day;
+    if(!doc||!doc.apps) return;
+    for(const k of KEYS){ const j=doc.apps[k]; if(typeof j==='string'){ rawSet.call(localStorage,'ai-plan:'+k,j); window.dispatchEvent(new CustomEvent('ai-plan',{detail:{key:k}})); } }
+  }catch(e){ console.warn('[cloud] plan load failed', e); }
+}
+async function onUser(u){
+  unsub.splice(0).forEach(f=>f&&f());
+  user=u;
+  if(!u){ setBtn('','ログイン'); return; }
+  setBtn('busy','同期中…');
+  const firstLink = meta.uid !== u.uid;
+  if (firstLink) { meta={uid:u.uid, keys:{}}; writeMeta(meta); }
+  try{
+    for (const k of KEYS) { await syncKey(k, firstLink); if (reloading) return; }
+    KEYS.forEach(watch);
+    lastSaved=Date.now(); setBtn('ok','同期ずみ');
+    loadPlan();
+  }catch(e){ console.warn('[cloud] sync failed', e); setBtn('err','オフライン'); }
+}
+
+async function start(){
+  ui();
+  if (!configured || !KEYS.length) { btn.remove(); return; }
+  try {
+    const [{initializeApp},A,F] = await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-auth.js'),import(SDK+'firebase-firestore.js')]);
+    const app=initializeApp(firebaseConfig), auth=A.getAuth(app), db=F.getFirestore(app);
+    const ref=(uid,key)=>F.doc(db,'users',uid,'apps',key);
+    fb={
+      signIn:(e,p)=>A.signInWithEmailAndPassword(auth,e,p),
+      signOut:()=>A.signOut(auth),
+      load:async(uid,key)=>{ const s=await F.getDoc(ref(uid,key)); return s.exists()?s.data():null; },
+      save:(uid,key,json,baseRev)=>F.runTransaction(db, async tx=>{
+        const s=await tx.get(ref(uid,key)); const cur=s.exists()?s.data():null;
+        if (cur && cur.rev!==baseRev) return {conflict:true, doc:cur};
+        const rev=(cur?cur.rev:0)+1;
+        tx.set(ref(uid,key), {json, rev, at:Date.now(), device:navigator.userAgent.slice(0,120), savedAt:F.serverTimestamp()});
+        return {rev};
+      }),
+      plan:async(uid,day)=>{ const s=await F.getDoc(F.doc(db,'users',uid,'plans',day)); return s.exists()?s.data():null; },
+      watch:(uid,key,cb)=>F.onSnapshot(ref(uid,key), s=>cb(s.exists()?s.data():null), ()=>{}),
+    };
+    A.onAuthStateChanged(auth, onUser);
+    // ネットがもどったら未送信分を送る
+    addEventListener('online', ()=>{ if(user) KEYS.forEach(k=>{ if(dirty(k)) push(k); }); });
+    document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') loadPlan(); });
+    document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden' && user) Object.keys(timers).forEach(k=>{ clearTimeout(timers[k]); if(dirty(k)) push(k); }); });
+  } catch(e) { console.warn('[cloud] init failed', e); setBtn('err','オフライン'); }
+}
+if (document.readyState==='loading') document.addEventListener('DOMContentLoaded', start); else start();

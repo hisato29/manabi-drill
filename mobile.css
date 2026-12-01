@@ -1,0 +1,14 @@
+/* スマホ向けの調整（小4・中1の両方で読みこむ） */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,input,select{touch-action:manipulation}
+input,select,textarea{font-size:max(16px,1em)}  /* iPhoneで入力時に画面が拡大されないように */
+@media (max-width:560px){
+  /* タブを1行にして横にスクロール */
+  nav.tabs{flex-wrap:nowrap!important;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  nav.tabs::-webkit-scrollbar{display:none}
+  nav.tabs button{flex:none;white-space:nowrap}
+  /* 中1：スタンプカードを2段に */
+  .stamps{grid-template-columns:repeat(7,1fr)!important}
+  /* 右下のクラウドボタンに最後の行がかくれないように */
+  body{padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))}
+}

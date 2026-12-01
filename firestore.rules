@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 毎晩の問題づくり用「コーチ」アカウント
+    function isCoach() {
+      return request.auth != null && request.auth.token.email == 'coach@manabi.example.com';
+    }
+    // 子どもは自分の記録だけ読み書きできる
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // コーチは子ども全員の記録を読める（翌日の問題を作るため）
+    match /{path=**}/apps/{key} {
+      allow read: if isCoach();
+    }
+    // 翌日の問題セット：コーチが書き、本人とコーチが読む
+    match /users/{uid}/plans/{day} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isCoach());
+      allow write: if isCoach();
+    }
+  }
+}

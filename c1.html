@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="mobile.css">
+<script type="module" src="cloud.js" data-keys="chu1-manabi-v1"></script>
+</head>
+<body>
+<title>中1まなびクエスト</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+/* Layout: 1カラムの「学習ノート」。上に今日の状態バー、下にタブ。教科ごとに色を持つ。 */
+:root{
+  --bg:#f3f6f4; --paper:#ffffff; --ink:#1d2a2a; --sub:#5b6b69; --line:#d6e0dd;
+  --accent:#e2702b; --accent-ink:#ffffff; --soft:#fdeee3;
+  --math:#2f6fd0; --math-soft:#e4eefc;
+  --eng:#16916b; --eng-soft:#ddf4ea;
+  --jpn:#c2414b; --jpn-soft:#fbe3e5;
+  --ok:#1f9d55; --ok-soft:#dcf5e6; --ng:#d23f3f; --ng-soft:#fde2e2;
+  --gold:#d9a21b;
+  --f-head:"Zen Maru Gothic","Hiragino Maru Gothic ProN","BIZ UDPGothic",sans-serif;
+  --f-body:"BIZ UDPGothic","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141a1a; --paper:#1d2525; --ink:#e7efed; --sub:#9aaba8; --line:#2f3b3a;
+  --accent:#f08a47; --accent-ink:#1a1209; --soft:#3a2a1f;
+  --math:#7aa8f0; --math-soft:#1f2c42; --eng:#4fcf9f; --eng-soft:#163429; --jpn:#f0838b; --jpn-soft:#3a1f22;
+  --ok:#4fd08a; --ok-soft:#173826; --ng:#f07a7a; --ng-soft:#3d1e1e; --gold:#f0c14a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141a1a; --paper:#1d2525; --ink:#e7efed; --sub:#9aaba8; --line:#2f3b3a;
+  --accent:#f08a47; --accent-ink:#1a1209; --soft:#3a2a1f;
+  --math:#7aa8f0; --math-soft:#1f2c42; --eng:#4fcf9f; --eng-soft:#163429; --jpn:#f0838b; --jpn-soft:#3a1f22;
+  --ok:#4fd08a; --ok-soft:#173826; --ng:#f07a7a; --ng-soft:#3d1e1e; --gold:#f0c14a; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.7;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 48px}
+.wrap{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--f-head);text-wrap:balance;margin:0;line-height:1.35}
+h1{font-size:1.6rem;font-weight:900}
+h2{font-size:1.25rem;font-weight:700}
+h3{font-size:1.05rem;font-weight:700}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.muted{color:var(--sub)}
+.small{font-size:.85rem}
+.num{font-variant-numeric:tabular-nums}
+
+/* top status */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.brand .tag{font-size:.8rem;color:var(--sub);letter-spacing:.05em}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px 14px;display:flex;align-items:center;gap:6px;font-weight:700}
+.stat .k{font-size:.75rem;color:var(--sub);font-weight:400}
+.stat.fire{color:var(--accent)}
+.lvbar{height:6px;width:70px;background:var(--line);border-radius:3px;overflow:hidden}
+.lvbar i{display:block;height:100%;background:var(--gold)}
+
+nav.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:2px solid var(--line);padding-bottom:0}
+nav.tabs button{background:none;border:none;padding:8px 14px;border-radius:10px 10px 0 0;font-family:var(--f-head);font-weight:700;color:var(--sub);position:relative;top:2px;border-bottom:3px solid transparent}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);background:var(--paper)}
+nav.tabs .badge{background:var(--ng);color:#fff;border-radius:999px;font-size:.7rem;padding:0 7px;margin-left:4px;font-family:var(--f-body)}
+
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+
+.btn{border:none;border-radius:12px;padding:12px 22px;font-family:var(--f-head);font-weight:700;font-size:1.05rem;background:var(--accent);color:var(--accent-ink)}
+.btn:hover{filter:brightness(1.05)}
+.btn.ghost{background:transparent;border:2px solid var(--line);color:var(--ink)}
+.btn.sm{padding:6px 14px;font-size:.9rem;border-radius:10px}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* today */
+.today-hero{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center}
+@media (max-width:640px){.today-hero{grid-template-columns:1fr}}
+.reasons{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
+.mix{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 10px;font-size:.8rem;font-weight:700;white-space:nowrap}
+.chip.math{background:var(--math-soft);color:var(--math)}
+.chip.eng{background:var(--eng-soft);color:var(--eng)}
+.chip.jpn{background:var(--jpn-soft);color:var(--jpn)}
+.chip.gray{background:var(--bg);color:var(--sub);border:1px solid var(--line)}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}
+.chip.ng{background:var(--ng-soft);color:var(--ng)}
+.stamps{display:grid;grid-template-columns:repeat(14,1fr);gap:4px}
+.stampd{aspect-ratio:1;max-width:100%;border-radius:8px;border:1.5px dashed var(--line);display:grid;place-items:center;font-size:.7rem;color:var(--sub);position:relative}
+.stampd.on{border:none;background:var(--accent);color:var(--accent-ink);font-weight:700}
+.stampd.part{border:1.5px solid var(--accent);color:var(--accent)}
+.stampd.today{outline:2px solid var(--ink);outline-offset:1px}
+
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.parts{grid-template-columns:1fr}}
+.part{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.part.fin{background:var(--ok-soft);border-color:var(--ok)}
+/* practice */
+.subjtabs{display:flex;gap:8px;flex-wrap:wrap}
+.subjtabs button{border:2px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 18px;font-family:var(--f-head);font-weight:700}
+.subjtabs button[aria-pressed="true"].math{border-color:var(--math);background:var(--math-soft);color:var(--math)}
+.subjtabs button[aria-pressed="true"].eng{border-color:var(--eng);background:var(--eng-soft);color:var(--eng)}
+.subjtabs button[aria-pressed="true"].jpn{border-color:var(--jpn);background:var(--jpn-soft);color:var(--jpn)}
+.chap{display:flex;flex-direction:column;gap:6px}
+.chap>h3{font-size:.85rem;color:var(--sub);letter-spacing:.06em}
+.unit{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);text-align:left;width:100%}
+.unit:hover{border-color:var(--accent)}
+.unit .nm{font-weight:700;min-width:0}
+.meter{width:90px;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.meter i{display:block;height:100%}
+@media (max-width:480px){.meter{width:50px}}
+
+/* quiz */
+.quiz{gap:18px}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.prog{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.qtext{font-size:1.35rem;font-family:var(--f-head);font-weight:700;line-height:1.6;word-break:break-word;font-variant-numeric:tabular-nums}
+.qtext u{text-decoration:none;border-bottom:3px solid var(--accent);padding:0 2px}
+.qtext .eq{font-family:var(--f-body);letter-spacing:.02em}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:560px){.choices{grid-template-columns:1fr}}
+.choice{border:2px solid var(--line);background:var(--paper);border-radius:12px;padding:12px 14px;text-align:left;font-size:1.1rem;display:flex;gap:10px;align-items:center;min-width:0}
+.choice:hover:not(:disabled){border-color:var(--accent)}
+.choice .kbd{font-size:.75rem;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:0 6px;flex:none}
+.choice.right{border-color:var(--ok);background:var(--ok-soft)}
+.choice.wrong{border-color:var(--ng);background:var(--ng-soft)}
+.choice:disabled{cursor:default}
+.ansrow{display:flex;gap:10px;flex-wrap:wrap}
+.ansrow input{flex:1 1 220px;min-width:0;font:inherit;font-size:1.3rem;padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink)}
+.hint{font-size:.85rem;color:var(--sub)}
+.fb{border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.fb.ok{background:var(--ok-soft)}
+.fb.ng{background:var(--ng-soft)}
+.fb .mark{font-family:var(--f-head);font-weight:900;font-size:1.3rem}
+.fb.ok .mark{color:var(--ok)} .fb.ng .mark{color:var(--ng)}
+.fb .exp{white-space:pre-line}
+.combo{font-family:var(--f-head);font-weight:900;color:var(--accent)}
+.pop{animation:pop .35s ease-out}
+@keyframes pop{0%{transform:scale(.85);opacity:.3}100%{transform:scale(1);opacity:1}}
+
+/* result */
+.score{font-family:var(--f-head);font-weight:900;font-size:3rem;line-height:1}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.bdg{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;opacity:.45}
+.bdg.got{opacity:1;border-color:var(--gold)}
+.bdg .ic{width:36px;height:36px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-weight:900;font-family:var(--f-head);flex:none}
+.bdg.got .ic{background:var(--gold);color:#2a1d00}
+.bdg .t{font-size:.85rem;line-height:1.4}
+
+/* review list */
+.wl{display:flex;flex-direction:column;gap:8px}
+.wi{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.wi .q{min-width:0;word-break:break-word}
+.dots{display:flex;gap:3px}
+.dots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ok)}
+.dots i.on{background:var(--ok)}
+
+/* record */
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(0,13em) 1fr 4.5em;gap:10px;align-items:center;font-size:.9rem}
+.bar .tr{height:12px;background:var(--line);border-radius:6px;overflow:hidden}
+.bar .tr i{display:block;height:100%}
+@media (max-width:480px){.bar{grid-template-columns:minmax(0,8em) 1fr 4em}}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-family:var(--f-head);font-size:1.5rem}
+.kpi span{font-size:.8rem;color:var(--sub)}
+textarea{width:100%;min-height:80px;font:inherit;font-size:.8rem;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+select{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);max-width:100%}
+.setrow{display:grid;grid-template-columns:5em 1fr;gap:10px;align-items:center}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:.9rem}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;z-index:20}
+
+/* gacha & effects */
+:root{--rN:#8a9a98;--rR:#3b82d6;--rSR:#d9a21b;--rSSR:#c2418f;--night:#101826;--night-ink:#f4f1ff}
+.rar{font-family:var(--f-head);font-weight:900;font-size:.75rem;padding:0 8px;border-radius:6px;color:#fff;letter-spacing:.04em}
+.rar.N{background:var(--rN)}.rar.R{background:var(--rR)}.rar.SR{background:var(--rSR);color:#2a1d00}
+.rar.SSR{background:linear-gradient(90deg,#ff5f6d,#ffc371,#47e0a0,#4facfe,#b86bff)}
+.gtop{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center}
+@media (max-width:560px){.gtop{grid-template-columns:1fr}}
+.tix{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
+.tix b{font-family:var(--f-head);font-size:2.2rem;line-height:1}
+.gbtn{font-size:1.25rem;padding:16px 34px;border-radius:999px;box-shadow:0 4px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+.gbtn:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+.dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.cell{border:2px solid var(--line);border-radius:12px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--paper);position:relative;min-width:0;text-align:center}
+.cell.N{border-color:var(--rN)}.cell.R{border-color:var(--rR)}.cell.SR{border-color:var(--rSR)}
+.cell.SSR{border-color:transparent;background:linear-gradient(var(--paper),var(--paper)) padding-box,linear-gradient(135deg,#ff5f6d,#ffc371,#47e0a0,#4facfe,#b86bff) border-box}
+.cell.none{opacity:.5;border-style:dashed;border-color:var(--line)}
+.cell .nm{font-size:.72rem;line-height:1.3;word-break:break-all}
+.cell .cnt{position:absolute;top:2px;right:6px;font-size:.7rem;color:var(--sub)}
+.cell .new{position:absolute;top:-6px;left:-4px;background:var(--ng);color:#fff;font-size:.65rem;font-weight:700;border-radius:6px;padding:0 5px}
+.cell svg{width:56px;height:56px}
+.ov{position:fixed;inset:0;overflow-y:auto;background:color-mix(in srgb,var(--night) 92%,transparent);z-index:30;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px));color:var(--night-ink)}
+.ov .box{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;max-width:420px}
+.cap{width:170px;height:170px;border-radius:50%;position:relative;display:grid;place-items:center}
+.cap svg{width:100%;height:100%}
+.cap.shake{animation:shake .45s ease-in-out 3}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+.glow{position:absolute;inset:-40px;border-radius:50%;opacity:0;filter:blur(18px)}
+.glow.on{animation:glow 1s ease-out forwards}
+@keyframes glow{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.2)}100%{opacity:.85;transform:scale(1)}}
+.glow.N{background:#b9c6c4}.glow.R{background:#4fa3ff}.glow.SR{background:#ffd34d}
+.glow.SSR{background:conic-gradient(#ff5f6d,#ffc371,#47e0a0,#4facfe,#b86bff,#ff5f6d);animation:glow 1s ease-out forwards,spin 3s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+.reveal{animation:rev .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes rev{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+.reveal svg{width:150px;height:150px}
+.ov h2{font-size:1.6rem;color:var(--night-ink)}
+.ov .fact{font-size:.95rem;opacity:.9;max-width:34em}
+.ov .newb{background:#ff4d6d;color:#fff;font-weight:900;border-radius:8px;padding:2px 10px;font-family:var(--f-head)}
+.float{position:absolute;font-family:var(--f-head);font-weight:900;color:var(--accent);pointer-events:none;animation:flt 1s ease-out forwards;font-size:1.3rem}
+@keyframes flt{0%{transform:translateY(0) scale(.6);opacity:0}20%{transform:translateY(-6px) scale(1.25);opacity:1}100%{transform:translateY(-46px) scale(1);opacity:0}}
+.spark{position:fixed;width:10px;height:10px;pointer-events:none;z-index:25;border-radius:2px;animation:spk .8s ease-out forwards}
+@keyframes spk{0%{transform:translate(0,0) rotate(0) scale(1);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(260deg) scale(.3);opacity:0}}
+.lvup{font-family:var(--f-head);font-weight:900;font-size:3rem;background:linear-gradient(90deg,#ffd34d,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent;animation:rev .6s cubic-bezier(.2,1.6,.4,1)}
+.rival{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center}
+.rival svg{width:56px;height:56px}
+.rival .bubble{background:var(--paper);border:2px solid var(--ng);border-radius:14px;padding:8px 12px;position:relative;font-weight:700;min-width:0}
+.rival.lose .bubble{border-color:var(--ok)}
+.rival .bubble::before{content:"";position:absolute;left:-9px;top:50%;margin-top:-7px;border:7px solid transparent;border-right-color:var(--ng);border-left:0}
+.rival.lose .bubble::before{border-right-color:var(--ok)}
+.vs{display:inline-flex;gap:10px;align-items:baseline;font-family:var(--f-head);font-weight:700;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 16px}
+.vs b{font-size:1.3rem}
+.quiz.fever{border-color:transparent;background:linear-gradient(var(--paper),var(--paper)) padding-box,linear-gradient(90deg,#ffd34d,#ff8a3d,#ff5f6d,#ffd34d) border-box;border-width:3px;box-shadow:0 0 24px rgba(255,190,60,.45)}
+.banner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:26;font-family:var(--f-head);font-weight:900;font-size:clamp(2rem,7vw,3.6rem);white-space:nowrap;pointer-events:none;color:var(--ok);-webkit-text-stroke:2px var(--paper);animation:bn .9s ease-out forwards}
+.banner.fev{background:linear-gradient(90deg,#ffd34d,#ff5f6d,#b86bff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:0}
+.banner.miss{color:var(--ng)}
+@keyframes bn{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{transform:translate(-50%,-50%) scale(1.15);opacity:1}70%{opacity:1}100%{transform:translate(-50%,-80%) scale(1);opacity:0}}
+.flash{position:fixed;inset:0;z-index:24;pointer-events:none;animation:fl .45s ease-out forwards}
+@keyframes fl{from{opacity:1}to{opacity:0}}
+.shake-x{animation:sx .4s ease-in-out}
+@keyframes sx{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:31}
+.qtext-wrap{position:relative}
+@media (prefers-reduced-motion: reduce){.pop,.reveal,.lvup,.float{animation:none}.prog i{transition:none}.cap.shake{animation:none}.glow.on{animation:none;opacity:.85}.spark{display:none}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>中1まなびクエスト</h1><span class="tag">数学・英語・国語</span></div>
+    <div class="stats" id="stats"></div>
+  </header>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <main id="view"></main>
+</div>
+<div class="toast" id="toast" hidden></div>
+<div class="ov" id="ov" hidden></div>
+<canvas id="confetti" hidden></canvas>
+
+<script>
+"use strict";
+/* ====== 設定（GitHub Pages で使うときに通知先URLを入れる） ====== */
+const CONFIG={child:'c1',reportUrl:''}; // reportUrl：Google Apps Script のURL（空なら送信しない）
+/* ====== 小道具 ====== */
+const $=s=>document.querySelector(s);
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const nz=(a,b)=>{let n;do{n=R(a,b);}while(n===0);return n;};
+const M='−';
+const sn=n=>n<0?M+Math.abs(n):''+n;            // −3
+const sp=n=>n<0?'('+M+Math.abs(n)+')':'(+'+n+')'; // (−3) (+3)
+const pn=n=>n<0?'('+M+Math.abs(n)+')':''+n;      // (−3) 3
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rich=s=>esc(s).replace(/【(.*?)】/g,'<u>$1</u>').replace(/\n/g,'<br>');
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dkey(new Date());
+const addDays=(k,n)=>{const [y,m,d]=k.split('-').map(Number);return dkey(new Date(y,m-1,d+n));};
+function fmtLin(a,b,v){v=v||'x';let s='';if(a){s=(a===1?'':a===-1?M:sn(a))+v;}if(b){if(s)s+=b>0?' + '+b:' '+M+' '+(-b);else s=sn(b);}return s||'0';}
+function term(c,v,first){ // 項を符号つきで
+  const body=(Math.abs(c)===1&&v?'':Math.abs(c))+(v||'');
+  if(first)return (c<0?M:'')+body;
+  return (c<0?' '+M+' ':' + ')+body;}
+function norm(s){
+  return String(s).normalize('NFKC').toLowerCase().replace(/[−ー－‐–—]/g,'-').replace(/pi|パイ|ぱい/g,'π')
+    .replace(/[’‘`]/g,"'").replace(/\s+/g,'').replace(/[。．.]$/,'').replace(/×/g,'*');}
+function parseLin(s){
+  s=s.replace(/\*/g,'');
+  if(!/^[-+0-9x]+$/.test(s))return null;
+  if(!/^[-+]/.test(s))s='+'+s;
+  const t=s.match(/[-+][^-+]*/g);if(!t||t.join('')!==s)return null;
+  let a=0,b=0;
+  for(const x of t){const sg=x[0]==='-'?-1:1;let body=x.slice(1);if(!body)return null;
+    if(body.endsWith('x')){body=body.slice(0,-1);if(body.includes('x'))return null;const c=body===''?1:Number(body);if(isNaN(c))return null;a+=sg*c;}
+    else{if(body.includes('x'))return null;const c=Number(body);if(isNaN(c))return null;b+=sg*c;}}
+  return {a,b};}
+
+/* ====== 問題をつくる関数 ====== */
+const SUBJ={math:{name:'数学',cls:'math'},eng:{name:'英語',cls:'eng'},jpn:{name:'国語',cls:'jpn'}};
+function C(q,ans,choices,exp,extra){return Object.assign({kind:'choice',q,ans,choices:shuffle(choices.includes(ans)?choices:[ans].concat(choices)),exp},extra||{});}
+function I(q,ans,accept,exp,extra){return Object.assign({kind:'input',q,ans,accept,exp},extra||{});}
+function fromBank(bank,make){return ()=>{const i=R(0,bank.length-1);const o=make(bank[i],i,bank);o.bid=i;return o;};}
+function others(list,ans,n){return shuffle(list.filter(x=>x!==ans)).slice(0,n);}
+
+/* --- 数学 --- */
+const gMath={
+add(){
+  if(Math.random()<.4){const a=nz(-9,9),b=nz(-9,9),c=R(1,9);const r=a+b-c;
+    return I(`${sn(a)} ${b<0?M:'+'} ${Math.abs(b)} ${M} ${c}`,sn(r),null,
+      `正の項と負の項に分けて計算します。\n正の項の和：${[a,b,-c].filter(x=>x>0).reduce((s,x)=>s+x,0)}　負の項の和：${sn([a,b,-c].filter(x=>x<0).reduce((s,x)=>s+x,0))}\n答え ${sn(r)}`,{check:'num',num:r});}
+  const a=nz(-9,9),b=nz(-9,9),op=pick(['+','−']);const r=op==='+'?a+b:a-b;
+  let e;
+  if(op==='−')e=`ひく数の符号を変えて、たし算になおします。\n${sp(a)} − ${sp(b)} = ${sp(a)} + ${sp(-b)} = ${sn(r)}`;
+  else e=(a>0)===(b>0)?`同じ符号どうしは、絶対値の和に共通の符号をつけます。→ ${sn(r)}`:`ちがう符号どうしは、絶対値の大きいほうから小さいほうをひき、絶対値の大きいほうの符号をつけます。→ ${sn(r)}`;
+  return I(`${sp(a)} ${op} ${sp(b)}`,sn(r),null,e,{check:'num',num:r});},
+mul(){
+  const t=R(0,2);
+  if(t===0){const a=nz(-9,9),b=nz(-9,9),r=a*b;return I(`${sp(a)} × ${sp(b)}`,sn(r),null,`符号：${(a<0)===(b<0)?'同じ符号なので ＋':'ちがう符号なので −'}。絶対値 ${Math.abs(a)}×${Math.abs(b)}=${Math.abs(r)}\n答え ${sn(r)}`,{check:'num',num:r});}
+  if(t===1){const b=nz(-9,9),q=nz(-9,9),a=b*q;return I(`${sp(a)} ÷ ${sp(b)}`,sn(q),null,`符号：${(a<0)===(b<0)?'同じ符号なので ＋':'ちがう符号なので −'}。絶対値 ${Math.abs(a)}÷${Math.abs(b)}=${Math.abs(q)}\n答え ${sn(q)}`,{check:'num',num:q});}
+  const a=nz(-5,5),b=nz(-5,5),c=nz(-4,4),r=a*b*c,neg=[a,b,c].filter(x=>x<0).length;
+  return I(`${pn(a)} × ${pn(b)} × ${pn(c)}`,sn(r),null,`負の数が ${neg}個 → ${neg%2?'奇数個なので −':'偶数個なので ＋'}。絶対値 ${Math.abs(a)}×${Math.abs(b)}×${Math.abs(c)}=${Math.abs(r)}\n答え ${sn(r)}`,{check:'num',num:r});},
+pow(){
+  const a=R(2,5),t=R(0,3);let q,r,e;
+  if(t===0){q=`${M}${a}²`;r=-a*a;e=`${M}${a}² は ${M}(${a}×${a}) のこと。2乗するのは ${a} だけです。→ ${sn(r)}`;}
+  else if(t===1){q=`(${M}${a})²`;r=a*a;e=`(${M}${a})×(${M}${a}) = ${r}。かっこごと2乗するので ＋ になります。`;}
+  else if(t===2){const b=R(2,3);q=`(${M}${b})³`;r=-b*b*b;e=`(${M}${b})×(${M}${b})×(${M}${b})。負の数を3回（奇数回）かけるので −。→ ${sn(r)}`;}
+  else{const k=nz(-4,4);q=`${pn(k)} × (${M}${a})²`;r=k*a*a;e=`累乗を先に計算：(${M}${a})² = ${a*a}\n${pn(k)} × ${a*a} = ${sn(r)}`;}
+  return I(q,sn(r),null,e,{check:'num',num:r});},
+mix(){
+  const t=R(0,2);let q,r,e;
+  if(t===0){const a=nz(-9,9),b=nz(-6,6),c=nz(-6,6);r=a+b*c;q=`${sn(a)} + ${pn(b)} × ${pn(c)}`;e=`かけ算を先に：${pn(b)}×${pn(c)} = ${sn(b*c)}\n${sn(a)} + ${pn(b*c)} = ${sn(r)}`;}
+  else if(t===1){const c=nz(-5,5),k=nz(-6,6),b=c*k,a=nz(-9,9);r=a-k;q=`${sn(a)} ${M} ${pn(b)} ÷ ${pn(c)}`;e=`わり算を先に：${pn(b)}÷${pn(c)} = ${sn(k)}\n${sn(a)} ${M} ${pn(k)} = ${sn(r)}`;}
+  else{const a=nz(-8,8),b=nz(-8,8),c=nz(-5,5);r=(a+b)*c;q=`(${sn(a)} + ${pn(b)}) × ${pn(c)}`;e=`かっこの中を先に：${sn(a)} + ${pn(b)} = ${sn(a+b)}\n${pn(a+b)} × ${pn(c)} = ${sn(r)}`;}
+  return I(q,sn(r),null,e,{check:'num',num:r});},
+simp(){
+  const a=nz(-7,7),b=nz(-9,9),c=nz(-7,7),d=nz(-9,9),op=pick(['+','−']);
+  const A=op==='+'?a+c:a-c,B=op==='+'?b+d:b-d;
+  const q=`(${fmtLin(a,b)}) ${op} (${fmtLin(c,d)})`;
+  const cc=op==='+'?c:-c,dd=op==='+'?d:-d;
+  const ex=term(a,'x',true)+term(b,'')+term(cc,'x')+term(dd,'');
+  return I(q,fmtLin(A,B),null,`${op==='−'?'ひくかっこは、中の符号をすべて変えてはずします。\n':'かっこをはずします。\n'}${ex}\nxの項どうし・数どうしをまとめて ${fmtLin(A,B)}`,{check:'lin',lin:[A,B],hint:'例：5x+3'});},
+dist(){
+  const t=R(0,2);
+  if(t===0){const k=nz(-6,6),a=nz(-5,5),b=nz(-9,9);const A=k*a,B=k*b;
+    return I(`${pn(k)}(${fmtLin(a,b)})`,fmtLin(A,B),null,`分配法則：${pn(k)}×${fmtLin(a,0)} と ${pn(k)}×${pn(b)} をたします。\n→ ${fmtLin(A,B)}`,{check:'lin',lin:[A,B],hint:'例：-6x+9'});}
+  if(t===1){const k=R(2,5),a=nz(-5,5),b=nz(-6,6);const q=`(${fmtLin(k*a,k*b)}) ÷ ${k}`;
+    return I(q,fmtLin(a,b),null,`それぞれの項を ${k} でわります。\n${fmtLin(k*a,0)}÷${k} = ${fmtLin(a,0)}、${sn(k*b)}÷${k} = ${sn(b)}\n→ ${fmtLin(a,b)}`,{check:'lin',lin:[a,b],hint:'例：2x-3'});}
+  const k=R(2,4),a=nz(-4,4),b=nz(-5,5),m=nz(-4,4),c=nz(-4,4),d=nz(-5,5);
+  const A=k*a+m*c,B=k*b+m*d;
+  const q=`${k}(${fmtLin(a,b)}) ${m<0?M:'+'} ${Math.abs(m)}(${fmtLin(c,d)})`;
+  const ex=term(k*a,'x',true)+term(k*b,'')+term(m*c,'x')+term(m*d,'');
+  return I(q,fmtLin(A,B),null,`それぞれ分配法則でかっこをはずします。\n${ex}\nまとめて ${fmtLin(A,B)}`,{check:'lin',lin:[A,B],hint:'例：7x-2'});},
+sub(){
+  const x=nz(-5,5),t=R(0,2);let q,r,e;
+  if(t===0){const a=nz(-6,6),b=nz(-9,9);r=a*x+b;q=`x = ${sn(x)} のとき、${fmtLin(a,b)} の値`;e=`x に ${pn(x)} を代入：${sn(a)}×${pn(x)}${b<0?' '+M+' '+(-b):' + '+b} = ${sn(r)}\n負の数を代入するときはかっこをつけます。`;}
+  else if(t===1){r=-(x*x);q=`x = ${sn(x)} のとき、${M}x² の値`;e=`${M}x² = ${M}(${pn(x)})² = ${M}${x*x} = ${sn(r)}\n2乗するのは x だけ。前の − はそのまま残ります。`;}
+  else{const a=R(2,9);r=a-x;q=`x = ${sn(x)} のとき、${a} ${M} x の値`;e=`${a} ${M} ${pn(x)} = ${sn(r)}`;}
+  return I(q,sn(r),null,e,{check:'num',num:r});},
+eq1(){
+  const s=nz(-9,9),a=pick([2,3,4,5,6,-2,-3,-4,-5,7]),b=nz(-12,12),c=a*s+b;
+  return I(`${fmtLin(a,b)} = ${sn(c)}`,'x = '+sn(s),null,`${sn(b)} を移項（符号を変えて右へ）：${fmtLin(a,0)} = ${sn(c)} ${b<0?'+ '+(-b):M+' '+b} = ${sn(c-b)}\n両辺を ${pn(a)} でわる：x = ${sn(s)}`,{check:'num',num:s,hint:'x=○ の形か、数だけ'});},
+eq2(){
+  const s=nz(-8,8);let a,c;do{a=nz(-7,7);c=nz(-7,7);}while(a===c);
+  const b=nz(-12,12),d=a*s+b-c*s;
+  return I(`${fmtLin(a,b)} = ${fmtLin(c,d)}`,'x = '+sn(s),null,`xの項を左、数を右に移項：${fmtLin(a,0)} ${c<0?'+ ':M+' '}${fmtLin(Math.abs(c),0)} = ${sn(d)} ${b<0?'+ '+(-b):M+' '+b}\n${fmtLin(a-c,0)} = ${sn(d-b)}\nx = ${sn(s)}`,{check:'num',num:s,hint:'x=○ の形か、数だけ'});},
+eq3(){
+  const s=nz(-6,6),k=R(2,5),p=nz(-6,6);let m;do{m=nz(-5,5);}while(m===k);
+  const n=k*(s+p)-m*s;
+  return I(`${k}(${fmtLin(1,p)}) = ${fmtLin(m,n)}`,'x = '+sn(s),null,`かっこをはずす：${fmtLin(k,k*p)} = ${fmtLin(m,n)}\n移項：${fmtLin(k-m,0)} = ${sn(n-k*p)}\nx = ${sn(s)}`,{check:'num',num:s,hint:'x=○ の形か、数だけ'});},
+word(){
+  const t=R(0,2);
+  if(t===0){const x=R(8,25)*10,n=R(3,6),p=R(1,4)*50+50,tot=x*n+p;
+    return I(`1個 x 円のりんごを ${n}個と、${p}円のかごを1つ買ったら、代金は ${tot}円でした。りんご1個の値段は何円？`,x+'円',null,`方程式：${n}x + ${p} = ${tot}\n${n}x = ${tot-p}\nx = ${x}（円）`,{check:'num',num:x,hint:'数だけでOK'});}
+  if(t===1){const x=R(4,12),a=R(3,6),b=a+R(1,3),r=R(1,Math.max(1,(b-a)*x-1)),s=(b-a)*x-r;
+    return I(`あめを子どもに ${a}個ずつ配ると ${r}個あまり、${b}個ずつ配ると ${s}個たりません。子どもは何人？`,x+'人',null,`子どもを x 人とすると、あめの数は2通りに表せます。\n${a}x + ${r} = ${b}x ${M} ${s}\n${a-b}x = ${M}${s+r}\nx = ${x}（人）`,{check:'num',num:x,hint:'数だけでOK'});}
+  const c=R(4,12),x=R(2,10),f=3*c+2*x;
+  return I(`いま、父は ${f}歳、子は ${c}歳です。父の年齢が子の年齢の3倍になるのは何年後？`,x+'年後',null,`x 年後とすると：${f} + x = 3(${c} + x)\n${f} + x = ${3*c} + 3x\n${M}2x = ${M}${2*x}\nx = ${x}（年後）`,{check:'num',num:x,hint:'数だけでOK'});},
+hirei(){
+  const a=nz(-5,5),p=nz(-6,6),q=a*p,t=R(0,2);
+  if(t===0)return I(`y は x に比例し、x = ${sn(p)} のとき y = ${sn(q)} です。比例定数を求めなさい。`,sn(a),null,`y = ax に代入：${sn(q)} = a × ${pn(p)}\na = ${sn(q)} ÷ ${pn(p)} = ${sn(a)}`,{check:'num',num:a});
+  if(t===1){const r=nz(-6,6);return I(`y は x に比例し、x = ${sn(p)} のとき y = ${sn(q)} です。x = ${sn(r)} のときの y の値は？`,sn(a*r),null,`まず a を求める：a = ${sn(q)} ÷ ${pn(p)} = ${sn(a)} → y = ${fmtLin(a,0)}\nx = ${sn(r)} を代入：y = ${sn(a)}×${pn(r)} = ${sn(a*r)}`,{check:'num',num:a*r});}
+  const pts=shuffle([[p,q],[p,q+nz(-3,3)],[p+1,q],[-p,q]]).slice(0,4);
+  const ch=pts.map(([x,y])=>`(${sn(x)}, ${sn(y)})`);const ans=`(${sn(p)}, ${sn(q)})`;
+  return C(`y = ${fmtLin(a,0)} のグラフが通る点はどれ？`,ans,Array.from(new Set(ch)),`x = ${sn(p)} を代入すると y = ${sn(a)}×${pn(p)} = ${sn(q)}。\nだから点 ${ans} を通ります。`);},
+hanpi(){
+  const a=pick([6,8,12,18,24,-6,-12,-18,-24,36]);const ds=[];for(let i=1;i<=Math.abs(a);i++)if(a%i===0){ds.push(i,-i);}
+  const p=pick(ds),q=a/p,t=R(0,1);
+  if(t===0)return I(`y は x に反比例し、x = ${sn(p)} のとき y = ${sn(q)} です。比例定数を求めなさい。`,sn(a),null,`y = a/x なので a = xy\na = ${pn(p)} × ${pn(q)} = ${sn(a)}`,{check:'num',num:a});
+  const r=pick(ds.filter(d=>d!==p));
+  return I(`y は x に反比例し、x = ${sn(p)} のとき y = ${sn(q)} です。x = ${sn(r)} のときの y の値は？`,sn(a/r),null,`a = xy = ${pn(p)}×${pn(q)} = ${sn(a)}\ny = ${sn(a)}/x に x = ${sn(r)} を代入：y = ${sn(a)}÷${pn(r)} = ${sn(a/r)}`,{check:'num',num:a/r});},
+ougi(){
+  let r,th,k,isArc;
+  for(let i=0;i<200;i++){r=pick([2,3,4,6,8,9,10,12]);th=pick([30,45,60,90,120,135,150,240,270]);isArc=Math.random()<.5;k=isArc?2*r*th/360:r*r*th/360;if(Number.isInteger(k))break;}
+  const ans=(k===1?'':k)+'π';const acc=[k+'π'];if(k===1)acc.push('π');
+  if(isArc)return I(`半径 ${r}cm、中心角 ${th}° のおうぎ形の弧の長さは？（π を使って）`,ans+' cm',acc,`弧の長さ = 2πr × 中心角/360\n= 2π×${r} × ${th}/360 = ${ans}（cm）`,{hint:'例：4π（π は pi と打ってもOK）'});
+  return I(`半径 ${r}cm、中心角 ${th}° のおうぎ形の面積は？（π を使って）`,ans+' cm²',acc,`面積 = πr² × 中心角/360\n= π×${r*r} × ${th}/360 = ${ans}（cm²）`,{hint:'例：12π（π は pi と打ってもOK）'});},
+kukan(){
+  const t=R(0,3);
+  if(t===0){const r=R(2,5),h=R(3,10),k=r*r*h;return I(`底面の半径 ${r}cm、高さ ${h}cm の円柱の体積は？`,k+'π cm³',[k+'π'],`円柱の体積 = 底面積 × 高さ = π×${r}² × ${h} = ${k}π（cm³）`,{hint:'例：45π'});}
+  if(t===1){let r,h;do{r=R(2,6);h=R(3,12);}while((r*r*h)%3);const k=r*r*h/3;return I(`底面の半径 ${r}cm、高さ ${h}cm の円すいの体積は？`,k+'π cm³',[k+'π'],`円すいの体積 = 1/3 × 底面積 × 高さ = 1/3 × π×${r}² × ${h} = ${k}π（cm³）\n柱の体積の 1/3 になるのがポイント。`,{hint:'例：12π'});}
+  if(t===2){const r=pick([3,6]),k=4*r*r*r/3;return I(`半径 ${r}cm の球の体積は？`,k+'π cm³',[k+'π'],`球の体積 = 4/3 πr³ = 4/3 × π × ${r*r*r} = ${k}π（cm³）\n覚え方：「身の上に心配あるので参上」(4/3πr³)`,{hint:'例：36π'});}
+  const r=R(2,6),k=4*r*r;return I(`半径 ${r}cm の球の表面積は？`,k+'π cm²',[k+'π'],`球の表面積 = 4πr² = 4π×${r*r} = ${k}π（cm²）\n覚え方：「心配ある事情」(4πr²)`,{hint:'例：16π'});}
+};
+const zukeiBank=[
+ ['線分ABの垂直二等分線上の点は、どんな性質をもつ？','点A、点Bから等しい距離にある',['線分ABの長さの半分の位置にある','点Aにだけ近い','直線ABと平行な線上にある'],'垂直二等分線は「2点から等しい距離にある点の集まり」です。'],
+ ['角の二等分線上の点は、どんな性質をもつ？','角の2辺から等しい距離にある',['角の頂点から等しい距離にある','角の大きさが2倍になる','角の2辺と平行'],'角の二等分線は「角の2辺から等しい距離にある点の集まり」です。'],
+ ['円の接線と、接点を通る半径の関係は？','垂直に交わる',['平行になる','45°で交わる','長さが等しい'],'円の接線は、接点を通る半径に垂直です。作図でもよく使います。'],
+ ['図形を、ある点を中心に一定の角度だけ回す移動を何という？','回転移動',['平行移動','対称移動','拡大'],'平行移動・回転移動・対称移動の3つを区別しよう。180°の回転移動は「点対称移動」。'],
+ ['図形を、ある直線を折り目にして折り返す移動を何という？','対称移動',['平行移動','回転移動','点対称移動'],'折り目の直線を「対称の軸」といいます。'],
+ ['直線 ℓ と直線 m が垂直であることを、記号で正しく表したのはどれ？','ℓ⊥m',['ℓ//m','ℓ=m','ℓ∠m'],'⊥ は垂直、// は平行を表す記号です。'],
+ ['おうぎ形で、2つの半径がつくる角を何という？','中心角',['円周角','内角','外角'],'中心角の大きさに比例して、弧の長さや面積が決まります。'],
+ ['円周上の2点を結ぶ線分を何という？','弦',['弧','半径','接線'],'円周の一部分は「弧」、2点を結ぶ線分は「弦」。']
+];
+gMath.zukei=fromBank(zukeiBank,(b)=>C(b[0],b[1],b[2],b[3]));
+
+/* --- 英語 --- */
+const beSubj=[['I','am'],['You','are'],['He','is'],['She','is'],['Ken','is'],['My mother','is'],['We','are'],['They','are'],['Ken and I','are'],['My brothers','are']];
+const beComp=['from Kawasaki','busy today','in the library now','very hungry','on the soccer team','happy'];
+const doVp=['play tennis','like music','have a dog','study English','live in Kawasaki','walk to school','watch TV after dinner','eat natto'];
+const sing3=['he','she','Ken','your sister','Mr. Sato'];const plur=['you','they','your brothers','Ken and Mika'];
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const v3=[['play','plays','tennis after school','s'],['study','studies','math at home','ies'],['watch','watches','TV in the evening','es'],['go','goes','to the library','es'],['have','has','a cat','have'],['like','likes','baseball','s'],['wash','washes','the dishes','es'],['teach','teaches','English','es'],['try','tries','new sports','ies'],['do','does','his homework','es'],['speak','speaks','Japanese well','s'],['enjoy','enjoys','music','s'],['use','uses','this computer','s']];
+const rule3={s:'ふつうは s をつけます。',es:'s / sh / ch / x / o で終わる語は es をつけます。',ies:'〈子音字＋y〉で終わる語は y を i にかえて es。',have:'have は特別で has になります。'};
+const pluralBank=[['book','books','本','s'],['box','boxes','箱','es'],['city','cities','都市','ies'],['child','children','子ども','irr'],['man','men','男の人','irr'],['woman','women','女の人','irr'],['knife','knives','ナイフ','f'],['bus','buses','バス','es'],['dish','dishes','皿','es'],['tomato','tomatoes','トマト','es'],['boy','boys','少年','s'],['family','families','家族','ies'],['leaf','leaves','葉','f'],['foot','feet','足','irr'],['tooth','teeth','歯','irr'],['peach','peaches','もも','es'],['day','days','日','s']];
+const rulePl={s:'ふつうは s をつけます。',es:'s / x / sh / ch / o で終わる語は es。',ies:'〈子音字＋y〉は y を i にかえて es（boy, day は母音字＋y なので s だけ）。',f:'f / fe で終わる語は f を v にかえて es。',irr:'不規則に変化する語です。まるごと覚えよう。'};
+const ingBank=[['swim','swimming','dbl'],['run','running','dbl'],['sit','sitting','dbl'],['get','getting','dbl'],['make','making','e'],['write','writing','e'],['dance','dancing','e'],['use','using','e'],['play','playing','n'],['study','studying','n'],['read','reading','n'],['cook','cooking','n'],['listen','listening','n']];
+const ingObj={swim:'in the pool',run:'in the park',sit:'on the bench',get:'up',make:'a cake',write:'a letter',dance:'with her friends',use:'the computer',play:'video games',study:'science',read:'a comic book',cook:'curry',listen:'to music'};
+const ruleIng={dbl:'〈短母音＋子音字〉で終わる語は、最後の文字を重ねて ing。',e:'e で終わる語は e をとって ing。',n:'そのまま ing をつけます。'};
+const pastBank=[['play','played','tennis','ed'],['study','studied','English','ied'],['go','went','to Yokohama','irr'],['see','saw','a movie','irr'],['have','had','curry for dinner','irr'],['eat','ate','sushi','irr'],['make','made','a cake','irr'],['watch','watched','TV','ed'],['live','lived','in Osaka','d'],['stop','stopped','at the station','dbl'],['come','came','home late','irr'],['buy','bought','a new bag','irr'],['visit','visited','my grandmother','ed']];
+const rulePast={ed:'規則動詞はふつう ed をつけます。',ied:'〈子音字＋y〉は y を i にかえて ed。',d:'e で終わる語は d だけつけます。',dbl:'〈短母音＋子音字〉は最後の文字を重ねて ed。',irr:'不規則動詞です。まるごと覚えよう。'};
+const pron=[['I','my','me','mine','私'],['you','your','you','yours','あなた'],['he','his','him','his','彼'],['she','her','her','hers','彼女'],['we','our','us','ours','私たち'],['they','their','them','theirs','彼ら']];
+const whBank=[['( ) do you live? — I live in Kawasaki.','Where','「どこに」は Where。'],['( ) is this? — It\'s a dictionary.','What','「何」は What。'],['( ) is that girl? — She is my sister.','Who','「だれ」は Who。'],['( ) is your birthday? — It\'s May 5.','When','「いつ」は When。'],['( ) do you go to school? — By bus.','How','「どうやって（手段）」は How。'],['( ) old are you? — I\'m thirteen.','How','年齢は How old。'],['( ) many pens do you have? — I have three.','How','数は How many＋複数形。'],['( ) bag is this? — It\'s mine.','Whose','「だれの」は Whose。'],['( ) time is it? — It\'s seven.','What','時刻は What time。'],['( ) do you like, dogs or cats? — I like dogs.','Which','「どちら」は Which。'],['( ) is Ken? — He is in the gym.','Where','場所をたずねているので Where。'],['( ) much is this cap? — It\'s 1,500 yen.','How','値段は How much。']];
+const whAll=['What','Where','When','Who','How','Whose','Which'];
+const canBank=[['Ken ( ) swim fast.','can',['cans','is can','can to'],'can の後ろは動詞の原形。can 自体は主語が何でも形が変わりません。'],['( ) you play the piano? — Yes, I can.','Can',['Do','Are','Does'],'答えが Yes, I can. なので Can でたずねます。'],['I can ( ) English.','speak',['speaks','speaking','to speak'],'can ＋ 動詞の原形。'],['She can\'t ( ) a bike.','ride',['rides','riding','rode'],'can\'t（cannot）＋ 動詞の原形。'],['( ) I use this pen? — Sure.','Can',['Do','Am','Does'],'Can I 〜? は「〜してもいいですか」。'],['Mika can ( ) very well.','sing',['sings','singing','sang'],'主語が3人称単数でも can の後ろは原形。'],['( ) you help me? — OK.','Can',['Are','Does','Is'],'Can you 〜? は「〜してくれますか」という依頼にもなります。']];
+const words=[['family','家族'],['school','学校'],['teacher','先生'],['friend','友だち'],['morning','朝'],['library','図書館'],['music','音楽'],['science','理科'],['history','歴史'],['breakfast','朝食'],['dinner','夕食'],['weekend','週末'],['usually','たいてい'],['sometimes','ときどき'],['always','いつも'],['often','よく、しばしば'],['favorite','お気に入りの'],['beautiful','美しい'],['interesting','おもしろい'],['difficult','難しい'],['easy','簡単な'],['busy','忙しい'],['hungry','おなかがすいた'],['tired','疲れた'],['tall','背が高い'],['young','若い'],['speak','話す'],['study','勉強する'],['practice','練習する'],['write','書く'],['listen','聞く'],['live','住む'],['know','知っている'],['want','ほしい'],['visit','訪れる'],['cook','料理する'],['clean','掃除する'],['help','手伝う'],['buy','買う'],['Wednesday','水曜日'],['Saturday','土曜日'],['February','2月'],['December','12月'],['kitchen','台所'],['station','駅'],['park','公園'],['hospital','病院'],['country','国'],['picture','写真、絵'],['umbrella','かさ'],['minute','分'],['vegetable','野菜'],['August','8月'],['Thursday','木曜日']];
+const gEng={
+be(){const t=R(0,2),[s,v]=pick(beSubj);let c=pick(beComp);
+  if(t===0)return C(`${s} ( ) ${c}.`,v,['am','is','are'],`主語が ${s} なので ${v}。I → am、3人称単数（he/she/Ken など）→ is、you・複数 → are。`);
+  if(t===1){const S=s==='I'?'you':s==='You'?'I':s;const vv=S==='I'?'Am':S==='you'?'Are':(beSubj.find(x=>x[0]===S)[1]==='is'?'Is':'Are');
+    return C(`( ) ${S==='I'?'I':S==='you'?'you':S.replace(/^My/,'your').replace(/^We$/,'we').replace(/^They$/,'they').replace(/^He$/,'he').replace(/^She$/,'she')} ${c}?`,vv,['Am','Is','Are'],`be動詞の疑問文は be動詞を主語の前に出します。主語に合わせて ${vv}。`);}
+  return C(`${s} ( ) not ${c}.`,v,['am','is','are'],`be動詞の否定文は be動詞の後ろに not。主語が ${s} なので ${v}。`);},
+doq(){const t=R(0,3);
+  if(t<=1){const third=Math.random()<.5,S=third?pick(sing3):pick(plur),vp=pick(doVp),a=third?'Does':'Do';
+    return C(`( ) ${S} ${vp}?`,a,['Do','Does','Are','Is'],`一般動詞の疑問文。主語が ${S} ${third?'（3人称単数）なので Does':'なので Do'}。動詞は原形のまま。`);}
+  if(t===2){const third=Math.random()<.5,S=third?cap(pick(sing3)):pick(['I','You','We','They']),vp=pick(doVp),a=third?'doesn\'t':'don\'t';
+    return C(`${S} ( ) ${vp}.`,a,['don\'t','doesn\'t','isn\'t','aren\'t'],`一般動詞の否定文。主語が ${S} ${third?'（3人称単数）なので doesn\'t':'なので don\'t'}。後ろの動詞は原形。`);}
+  const third=Math.random()<.5,S=third?pick(sing3):pick(plur),a=third?'Is':'Are';
+  return C(`( ) ${S} busy today?`,a,['Do','Does','Are','Is'],`busy（忙しい）は動詞ではないので be動詞を使います。主語に合わせて ${a}。`);},
+s3(){
+  if(Math.random()<.25){const [b,,o]=pick(v3),S=pick(['I','You','My friends','They','We']);
+    return I(`${S} (${b}) ${o} every day.\n（ ）の動詞を正しい形に`,b,[b],`主語が ${S} で3人称単数ではないので、原形のまま ${b}。ひっかけ注意！`,{hint:'英語で入力'});}
+  const [b,f,o,r]=pick(v3),S=pick(['Ken','Mika','My father','She','He','Tom']);
+  return I(`${S} (${b}) ${o} every day.\n（ ）の動詞を正しい形に`,f,[f],`主語 ${S} は3人称単数、現在の文なので s をつけます。\n${rule3[r]} ${b} → ${f}`,{hint:'英語で入力'});},
+plural:fromBank(pluralBank,(b)=>I(`${b[0]}（${b[2]}）の複数形は？`,b[1],[b[1]],`${rulePl[b[3]]}\n${b[0]} → ${b[1]}`,{hint:'英語で入力'})),
+pron(){const t=R(0,3);let p=pick(pron),q,a,j;
+  if(t===0){a=p[1];q=`This is ( ) bag.（${p[4]}の）`;j='「〜の」は所有格';}
+  else if(t===1){if(p[0]==='you')p=pron[2];a=p[2];q=`Please help ( ).（${p[4]}を）`;j='「〜を」は目的格（動詞の後ろ）';}
+  else if(t===2){a=p[3];q=`This pen is ( ).（${p[4]}のもの）`;j='「〜のもの」は所有代名詞';}
+  else{a=p[0];const be=p[0]==='I'?'am':['he','she'].includes(p[0])?'is':'are';q=`( ) ${be} from Canada.（${p[4]}は）`;a=cap(a);j='「〜は」は主格（主語）';}
+  let ch=Array.from(new Set(p.slice(0,4).map(x=>t===3?cap(x):x)));
+  const pool=pron.flatMap(x=>x.slice(0,4)).map(x=>t===3?cap(x):x);
+  while(ch.length<4){const c=pick(pool);if(!ch.includes(c))ch.push(c);}
+  return C(q,a,ch,`${j}。${p[4]}：${p.slice(0,4).join(' - ')}（は・の・を・のもの）`);},
+wh:fromBank(whBank,(b)=>C(b[0],b[1],[b[1]].concat(others(whAll,b[1],3)),b[2])),
+can:fromBank(canBank,(b)=>C(b[0],b[1],b[2],b[3])),
+ing:fromBank(ingBank,(b)=>{const [S,be]=pick([['Ken','is'],['My sister','is'],['I','am'],['They','are'],['We','are'],['Mika','is']]);
+  return I(`${S} ${be} (${b[0]}) ${ingObj[b[0]]} now.\n（ ）の動詞を正しい形に`,b[1],[b[1]],`現在進行形は〈be動詞＋動詞の ing 形〉。\n${ruleIng[b[2]]} ${b[0]} → ${b[1]}`,{hint:'英語で入力'});}),
+past:fromBank(pastBank,(b)=>{const S=pick(['I','Ken','We','My mother']);
+  return I(`${S} (${b[0]}) ${b[2]} yesterday.\n（ ）の動詞を正しい形に`,b[1],[b[1]],`yesterday があるので過去形。主語に関係なく同じ形です。\n${rulePast[b[3]]} ${b[0]} → ${b[1]}`,{hint:'英語で入力'});}),
+words(){const i=R(0,words.length-1),[en,ja]=words[i],t=R(0,2);let o;
+  if(t===0)o=C(`「${ja}」を英語でいうと？`,en,others(words.map(w=>w[0]),en,3),`${ja} = ${en}`);
+  else if(t===1)o=C(`${en} の意味は？`,ja,others(words.map(w=>w[1]),ja,3),`${en} = ${ja}`);
+  else o=I(`「${ja}」を英語でつづろう`,en,[en],`${ja} = ${en}\n${/^[A-Z]/.test(en)?'曜日・月は大文字で始めます。':''}`,{hint:'英語で入力（大文字・小文字は気にしなくてOK）'});
+  o.bid=i*3+t;return o;}
+};
+
+/* --- 国語 --- */
+const kRead=[['克服','こくふく','かつふく','こくぶく','こっぷく'],['傾向','けいこう','けいむき','かたむこう','けいご'],['繊細','せんさい','せんざい','ちさい','せいさい'],['漂う','ただよう','ひょうう','さまよう','うかう'],['鍛える','きたえる','たんえる','かたえる','ささえる'],['魅力','みりょく','みりき','びりょく','まりょく'],['柔軟','じゅうなん','にゅうなん','じゅうない','やわなん'],['頻繁','ひんぱん','ひんぱつ','はんぱん','ひんばん'],['穏やか','おだやか','おんやか','なごやか','すこやか'],['唐突','とうとつ','とうとっ','からとつ','どうとつ'],['跳躍','ちょうやく','とうやく','ちょうよう','はねやく'],['脈絡','みゃくらく','みゃくろく','みゃくかく','ばくらく'],['遂げる','とげる','ついげる','すいげる','とどげる'],['抑揚','よくよう','よくあげ','ぎょくよう','おくよう'],['恐縮','きょうしゅく','こうしゅく','きょうちく','おそしゅく'],['挑む','いどむ','ちょうむ','はげむ','のぞむ'],['偏る','かたよる','へんる','かたむる','よる'],['尋ねる','たずねる','じんねる','ひろねる','かさねる']];
+const kWrite=[['彼の意見に【いぎ】を唱える。','異議',['意義','異義','威儀'],'「異議」は反対の意見。「意義」は価値や意味。'],['学ぶことの【いぎ】を考える。','意義',['異議','異義','威儀'],'「意義」は価値・意味。「異議」は反対意見。'],['昼と夜の【たいしょう】がはっきりした景色。','対照',['対称','対象','大将'],'「対照」は比べてちがいがはっきりすること。'],['左右【たいしょう】の図形をかく。','対称',['対照','対象','大将'],'「対称」は図形がつりあっていること（線対称・点対称）。'],['中学生を【たいしょう】にした本。','対象',['対照','対称','大将'],'「対象」は相手や目標となるもの。'],['夏休みに校庭を【かいほう】する。','開放',['解放','介抱','快方'],'「開放」は開けはなつこと。'],['人質が【かいほう】された。','解放',['開放','介抱','快方'],'「解放」は自由にすること。'],['病気が【かいほう】に向かう。','快方',['開放','解放','介抱'],'「快方」は病気やけががよくなっていくこと。'],['【いがい】な結果におどろいた。','意外',['以外','意害','以害'],'「意外」は思いがけないこと。'],['関係者【いがい】は入れません。','以外',['意外','意害','依外'],'「以外」はそれを除いたほか。'],['環境問題に【かんしん】をもつ。','関心',['感心','歓心','寒心'],'「関心」は興味をもつこと。'],['見事な演技に【かんしん】する。','感心',['関心','歓心','寒心'],'「感心」は心を動かされ、ほめたくなること。'],['練習の【せいか】が表れた。','成果',['製菓','正価','生花'],'「成果」はよい結果。']];
+const bunsetsu=[['私は毎朝犬と散歩に行く。','私は／毎朝／犬と／散歩に／行く。',5],['空がとても青い。','空が／とても／青い。',3],['弟は図書館で本を読んでいる。','弟は／図書館で／本を／読んで／いる。',5],['白い花が静かに咲いた。','白い／花が／静かに／咲いた。',4],['明日はきっと晴れるだろう。','明日は／きっと／晴れるだろう。',3],['友達と一緒に川崎駅まで歩いた。','友達と／一緒に／川崎駅まで／歩いた。',4],['先生が黒板に大きな字を書いた。','先生が／黒板に／大きな／字を／書いた。',5],['冬の朝はとても寒い。','冬の／朝は／とても／寒い。',4],['妹がケーキを食べてしまった。','妹が／ケーキを／食べて／しまった。',4],['僕は昨日新しい靴を買った。','僕は／昨日／新しい／靴を／買った。',5]];
+const hinshiAll=['名詞','動詞','形容詞','形容動詞','副詞','連体詞','接続詞','感動詞','助詞','助動詞'];
+const hinshi=[['【静かな】部屋で勉強する。','形容動詞','「静かだ」と言い切れて、様子を表す → 形容動詞。'],['【大きな】木が立っている。','連体詞','「大きな」は活用せず、名詞（木）だけを修飾する → 連体詞。「大きい」なら形容詞。'],['雨が降った。【しかし】、試合は行われた。','接続詞','文と文をつなぐ → 接続詞。'],['【ゆっくり】歩く。','副詞','活用せず、主に用言（歩く）を修飾する → 副詞。'],['【ああ】、きれいだなあ。','感動詞','感動や呼びかけを表し、単独で文節になる → 感動詞。'],['山が【美しい】。','形容詞','「〜い」で言い切り、様子を表す → 形容詞。'],['毎日日記を【書く】。','動詞','動作を表し、ウ段の音で言い切る → 動詞。'],['【この】本はおもしろい。','連体詞','「この・その・あの・どの」は連体詞。'],['【川崎】は大きな町だ。','名詞','物事の名前を表し、主語になれる → 名詞（固有名詞）。'],['公園【で】遊ぶ。','助詞','活用しない付属語 → 助詞。'],['明日は雨が降る【らしい】。','助動詞','活用する付属語 → 助動詞。'],['【とても】寒い日だった。','副詞','活用せず、「寒い」を修飾 → 副詞。'],['部屋が【きれいだ】。','形容動詞','「〜だ」で言い切り、様子を表す → 形容動詞。'],['【おかしな】話を聞いた。','連体詞','「おかしな」は活用せず名詞を修飾 → 連体詞。']];
+const kanyo=[['猫の手も借りたい','とても忙しい'],['馬の耳に念仏','いくら言っても効き目がない'],['石の上にも三年','がまん強く続ければ、いつか成功する'],['急がば回れ','急ぐときこそ、確実な方法をとるほうがよい'],['猿も木から落ちる','名人でも失敗することがある'],['足が棒になる','歩きすぎて足がひどく疲れる'],['口が軽い','秘密をすぐ人に話してしまう'],['目からうろこが落ちる','急に物事がよくわかるようになる'],['一石二鳥','一つのことで二つの利益を得る'],['十人十色','好みや考えは人によってちがう'],['異口同音','多くの人が同じことを言う'],['腕を上げる','技術が上達する'],['ぬかに釘','手ごたえがなく、効き目がない'],['花より団子','見た目より実際の利益を選ぶ']];
+const taigi=[['増加','減少'],['拡大','縮小'],['成功','失敗'],['賛成','反対'],['原因','結果'],['主観','客観'],['具体','抽象'],['長所','短所'],['理想','現実'],['消費','生産'],['安全','危険'],['義務','権利'],['単純','複雑']];
+const kana=[['いふ','いう',['いふう','ゆう']],['をかし','おかし',['をかし','おかしい']],['あはれ','あわれ',['あうれ','あはれ']],['けふ','きょう',['けう','けふ']],['まゐる','まいる',['まうる','まゐる']],['こゑ','こえ',['こへ','こゑ']],['かほ','かお',['かほう','かほ']],['にほひ','におい',['にほい','においひ']],['やうやう','ようよう',['やうよう','ようやう']],['うつくしうて','うつくしゅうて',['うつくしいて','うつくしうて']],['いはく','いわく',['いうく','いはく']],['あふぐ','あおぐ',['あうぐ','あふぐ']],['をとこ','おとこ',['をとこ','うとこ']],['てふてふ','ちょうちょう',['てうてう','てふてふ']]];
+const kanaRule={'いふ':'語中・語尾の「は・ひ・ふ・へ・ほ」→「わ・い・う・え・お」','をかし':'「を」→「お」','あはれ':'語中の「は」→「わ」','けふ':'「ふ」→「う」にしてから、「えう」→「よう」(けう→きょう)','まゐる':'「ゐ」→「い」','こゑ':'「ゑ」→「え」','かほ':'語中の「ほ」→「お」','にほひ':'「ほ」→「お」、「ひ」→「い」','やうやう':'「やう」→「よう」（「あう」→「おう」）','うつくしうて':'「しう」→「しゅう」（「いう」→「ゆう」）','いはく':'語中の「は」→「わ」','あふぐ':'「ふ」→「う」、「あう」→「おう」','をとこ':'「を」→「お」','てふてふ':'「ふ」→「う」、「えう」→「よう」(てう→ちょう)'};
+const taketori=[['「今は昔、竹取の翁といふものありけり。」の「翁」の意味は？','おじいさん',['おばあさん','若者','子ども'],'「翁（おきな）」は年をとった男性。'],['「竹取の翁といふものありけり」の「ありけり」の意味は？','いた',['ある','あるだろう','いない'],'「けり」は過去を表し「〜た」と訳します。'],['「野山にまじりて竹を取りつつ、よろづのことに使ひけり。」の「よろづのこと」の意味は？','いろいろなこと',['一万のこと','大切なこと','竹のこと'],'「よろづ」は「いろいろ・さまざま」。'],['「あやしがりて寄りて見るに」の「あやしがりて」の意味は？','不思議に思って',['怪しい人だと思って','こわがって','うれしがって'],'古語の「あやし」は「不思議だ」。'],['「いとうつくしうてゐたり。」の「いと」の意味は？','とても',['糸','少し','いつも'],'「いと」は「とても・たいへん」。'],['「いとうつくしうてゐたり。」の「うつくし」の意味は？','かわいらしい',['景色が美しい','清潔だ','りっぱだ'],'古語の「うつくし」は、小さいものをかわいいと思う気持ち。'],['『竹取物語』が書かれたのは何時代？','平安時代',['奈良時代','鎌倉時代','江戸時代'],'平安時代の初めごろに成立したといわれます。'],['かぐや姫が最後に帰っていったところは？','月の都',['竹林','都の御殿','海の底'],'かぐや姫は月の都の人で、最後は迎えに来た天人と月へ帰ります。'],['「もと光る竹なむ一筋ありける」の「なむ…ける」のような表現のきまりを何という？','係り結び',['枕詞','対句','倒置'],'「ぞ・なむ・や・か・こそ」があると、文末の形が変わります。'],['『竹取物語』を「物語の出で来はじめの祖」と書いた作品は？','源氏物語',['枕草子','平家物語','徒然草'],'『源氏物語』の中で、物語の元祖として紹介されています。']];
+const gJpn={
+read:fromBank(kRead,(b)=>C(`【${b[0]}】の読みは？`,b[1],b.slice(2),`${b[0]}（${b[1]}）`)),
+write:fromBank(kWrite,(b)=>C(`${b[0]}\n【 】にあてはまる漢字は？`,b[1],b[2],b[3])),
+bunsetsu:fromBank(bunsetsu,(b)=>{const n=b[2];return C(`「${b[0]}」はいくつの文節に分けられる？`,n+'つ',[n-1,n+1,n+2].map(x=>x+'つ'),`${b[1]}\n「ネ」を入れて自然に区切れるところが文節の切れ目。「〜て／いる」「〜て／しまう」は2文節になります。`);}),
+hinshi:fromBank(hinshi,(b)=>C(`${b[0]}\n【 】の言葉の品詞は？`,b[1],others(hinshiAll,b[1],3),b[2])),
+kanyo:fromBank(kanyo,(b,i,bank)=>C(`「${b[0]}」の意味は？`,b[1],others(bank.map(x=>x[1]),b[1],3),`${b[0]}：${b[1]}`)),
+taigi:fromBank(taigi,(b,i,bank)=>{const rev=Math.random()<.5,[x,y]=rev?[b[1],b[0]]:b;return C(`「${x}」の対義語（反対の意味の言葉）は？`,y,others(bank.map(p=>rev?p[0]:p[1]),y,3),`${x} ⇔ ${y}`);}),
+kana:fromBank(kana,(b,i,bank)=>{const pool=bank.map(x=>x[1]).filter(x=>x!==b[1]);const ch=b[2].concat([pick(pool)]);return C(`歴史的仮名遣い「${b[0]}」を現代仮名遣いに直すと？`,b[1],ch,`${kanaRule[b[0]]}\n${b[0]} → ${b[1]}`);}),
+taketori:fromBank(taketori,(b)=>C(b[0],b[1],b[2],b[3]))
+};
+
+/* ====== 単元一覧（並び＝教科書の順。推測をふくむ） ====== */
+const UNITS=[
+ {id:'m_add',s:'math',ch:'1章 正負の数',name:'たし算・ひき算',g:gMath.add},
+ {id:'m_mul',s:'math',ch:'1章 正負の数',name:'かけ算・わり算',g:gMath.mul},
+ {id:'m_pow',s:'math',ch:'1章 正負の数',name:'累乗',g:gMath.pow},
+ {id:'m_mix',s:'math',ch:'1章 正負の数',name:'四則の混じった計算',g:gMath.mix},
+ {id:'m_simp',s:'math',ch:'2章 文字の式',name:'式の加法・減法',g:gMath.simp},
+ {id:'m_dist',s:'math',ch:'2章 文字の式',name:'分配法則・式÷数',g:gMath.dist},
+ {id:'m_sub',s:'math',ch:'2章 文字の式',name:'式の値（代入）',g:gMath.sub},
+ {id:'m_eq1',s:'math',ch:'3章 方程式',name:'一次方程式（基本）',g:gMath.eq1},
+ {id:'m_eq2',s:'math',ch:'3章 方程式',name:'両辺に x がある方程式',g:gMath.eq2},
+ {id:'m_eq3',s:'math',ch:'3章 方程式',name:'かっこのある方程式',g:gMath.eq3},
+ {id:'m_word',s:'math',ch:'3章 方程式',name:'方程式の文章題',g:gMath.word},
+ {id:'m_hirei',s:'math',ch:'4章 比例と反比例',name:'比例',g:gMath.hirei},
+ {id:'m_hanpi',s:'math',ch:'4章 比例と反比例',name:'反比例',g:gMath.hanpi},
+ {id:'m_zukei',s:'math',ch:'5章 平面図形',name:'図形の用語・移動・作図',g:gMath.zukei},
+ {id:'m_ougi',s:'math',ch:'5章 平面図形',name:'おうぎ形',g:gMath.ougi},
+ {id:'m_kukan',s:'math',ch:'6章 空間図形',name:'立体の体積・表面積',g:gMath.kukan},
+ {id:'e_words',s:'eng',ch:'単語',name:'中1の基本単語',g:gEng.words,always:true},
+ {id:'e_be',s:'eng',ch:'be動詞・一般動詞',name:'be動詞（am / is / are）',g:gEng.be},
+ {id:'e_doq',s:'eng',ch:'be動詞・一般動詞',name:'一般動詞の疑問文・否定文',g:gEng.doq},
+ {id:'e_plural',s:'eng',ch:'名詞',name:'名詞の複数形',g:gEng.plural},
+ {id:'e_can',s:'eng',ch:'can',name:'can の文',g:gEng.can},
+ {id:'e_wh',s:'eng',ch:'疑問詞',name:'疑問詞（What / Where など）',g:gEng.wh},
+ {id:'e_pron',s:'eng',ch:'代名詞',name:'代名詞（I / my / me / mine）',g:gEng.pron},
+ {id:'e_s3',s:'eng',ch:'3人称単数現在',name:'3単現の s',g:gEng.s3},
+ {id:'e_ing',s:'eng',ch:'現在進行形',name:'現在進行形（ing 形）',g:gEng.ing},
+ {id:'e_past',s:'eng',ch:'過去形',name:'一般動詞の過去形',g:gEng.past},
+ {id:'j_read',s:'jpn',ch:'漢字',name:'漢字の読み',g:gJpn.read,always:true},
+ {id:'j_write',s:'jpn',ch:'漢字',name:'同音異義語の書き分け',g:gJpn.write,always:true},
+ {id:'j_bunsetsu',s:'jpn',ch:'文法',name:'文節に分ける',g:gJpn.bunsetsu},
+ {id:'j_kanyo',s:'jpn',ch:'語彙',name:'慣用句・ことわざ・四字熟語',g:gJpn.kanyo},
+ {id:'j_taigi',s:'jpn',ch:'語彙',name:'対義語',g:gJpn.taigi},
+ {id:'j_hinshi',s:'jpn',ch:'文法',name:'品詞の見分け',g:gJpn.hinshi},
+ {id:'j_kana',s:'jpn',ch:'古典',name:'歴史的仮名遣い',g:gJpn.kana},
+ {id:'j_taketori',s:'jpn',ch:'古典',name:'竹取物語',g:gJpn.taketori}
+];
+const U=Object.fromEntries(UNITS.map(u=>[u.id,u]));
+const DEFAULT_CUR={math:'m_hanpi',eng:'e_s3',jpn:'j_hinshi'}; // 12月時点の推測
+
+function makeQ(uid){const u=U[uid];const o=u.g();o.unit=uid;o.subj=u.s;o.id=uid+(o.bid!=null?'#'+o.bid:':'+o.q);return o;}
+
+/* ====== 保存 ====== */
+const KEY='chu1-manabi-v1';
+function blank(){return {v:1,xp:0,days:{},log:{},wrong:{},overcome:0,totalOk:0,subjOk:{math:0,eng:0,jpn:0},maxCombo:0,badges:{},cur:Object.assign({},DEFAULT_CUR),daily:null,perfect:0,name:'',coins:0,pity:0,owned:{},seen:{},pulls:0,login:'',sound:true,taunt:3};}
+let S=blank();
+function load(){try{const t=localStorage.getItem(KEY);if(t){S=Object.assign(blank(),JSON.parse(t));}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+
+/* ====== 集計 ====== */
+function rec(uid,ok){const d=today();S.days[d]=S.days[d]||{n:0,ok:0,daily:false};S.days[d].n++;if(ok)S.days[d].ok++;
+  S.log[d]=S.log[d]||{};const l=S.log[d][uid]=S.log[d][uid]||[0,0];l[1]++;if(ok)l[0]++;
+  // 古い記録は90日で整理
+  const cut=addDays(d,-90);for(const k of Object.keys(S.log))if(k<cut)delete S.log[k];}
+function unitAcc(uid,since){let o=0,n=0;for(const [d,m] of Object.entries(S.log)){if(since&&d<since)continue;const l=m[uid];if(l){o+=l[0];n+=l[1];}}return {o,n,r:n?o/n:null};}
+function streak(){let d=today(),n=0;if(!S.days[d])d=addDays(d,-1);while(S.days[d]&&S.days[d].n>0){n++;d=addDays(d,-1);}return n;}
+function level(){let xp=S.xp,l=1,need=100;while(xp>=need){xp-=need;l++;need=100+l*20;}return {l,cur:xp,need};}
+const LVNAME=['','見習い','がんばり屋','努力家','チャレンジャー','実力者','達人','名人','マスター','レジェンド'];
+function learned(subj){const list=UNITS.filter(u=>u.s===subj);const ci=list.findIndex(u=>u.id===S.cur[subj]);return list.filter((u,i)=>u.always||i<=ci);}
+function lastStudyDay(){const ks=Object.keys(S.log).filter(k=>k<today()).sort();return ks.length?ks[ks.length-1]:null;}
+
+/* ====== きょうのメニュー（前日の結果から作る） ====== */
+const PART_N={math:24,eng:20,jpn:18}; // 合計62問 ≒ 1時間（数学は入力式が多いので長め）
+const GOAL_MIN=60;
+function buildPart(subj,N,prev,reasons){
+  const qs=[],seen=new Set();
+  const add=o=>{if(!o||seen.has(o.id)||qs.length>=N)return false;seen.add(o.id);qs.push(o);return true;};
+  const gen=uid=>{for(let i=0;i<12;i++){const o=makeQ(uid);if(!seen.has(o.id))return o;}return null;};
+  const nm=SUBJ[subj].name;
+  // A: まちがえた問題（きのうの分を優先）
+  const wl=Object.values(S.wrong).filter(w=>w.q.subj===subj).sort((a,b)=>a.last-b.last);
+  const yW=prev?wl.filter(w=>w.date===prev):[];
+  const rev=yW.concat(wl.filter(w=>!yW.includes(w))).slice(0,6);
+  rev.forEach(w=>add(Object.assign({},w.q,{review:true})));
+  if(rev.length)reasons.push(`${nm}：${yW.length?'きのう':'前に'}まちがえた問題を ${rev.length}問 もう一度`);
+  // B: 苦手な単元（最近7日で正答率70%未満、またはきのう間違えた単元）を3問ずつ
+  const since=addDays(today(),-7);
+  const weak=UNITS.filter(u=>u.s===subj).map(u=>({u,a:unitAcc(u.id,since),y:prev&&S.log[prev]&&S.log[prev][u.id]}))
+    .filter(x=>x.a.n>=2&&(x.a.r<.7||(x.y&&x.y[0]<x.y[1]))).sort((a,b)=>a.a.r-b.a.r).slice(0,2);
+  weak.forEach(w=>{for(let k=0;k<3;k++)add(gen(w.u.id));});
+  if(weak.length)reasons.push(`${nm}：苦手な単元を多めに（`+weak.map(w=>`「${w.u.name}」${w.y?`きのう ${w.y[0]}/${w.y[1]}`:`正答率 ${Math.round(w.a.r*100)}%`}`).join('、')+'）');
+  // C: 学校の進度（今の単元3問＋1つ前2問）
+  const list=UNITS.filter(u=>u.s===subj),ci=list.findIndex(u=>u.id===S.cur[subj]);
+  for(let k=0;k<3;k++)add(gen(list[ci].id));
+  const pv=list.slice(0,ci).filter(u=>!u.always);if(pv.length){add(gen(pv[pv.length-1].id));add(gen(pv[pv.length-1].id));}
+  // D: 残りは習った単元からまんべんなく
+  let g=0;const L=learned(subj);while(qs.length<N&&g++<400)add(gen(L[g%L.length].id));
+  return {subj,qs:shuffleKeepReviewFirst(qs),pos:0,ok:0,done:false,score:null};}
+/* ====== Claude が前の晩に作った問題セット（あれば、きょうのメニューに使う） ======
+   cloud.js が Firestore の users/{uid}/plans/{日付} を localStorage の 'ai-plan:<キー>' に入れ、'ai-plan' イベントを出す */
+const AI_KEY='ai-plan:'+KEY;
+function aiPlan(){try{const p=JSON.parse(localStorage.getItem(AI_KEY));if(p&&p.v===1&&p.app==='c1'&&p.date===today()&&Array.isArray(p.parts))return p;}catch(e){}return null;}
+function aiDaily(p){
+  const parts=[];let used=0;
+  for(const subj of ['math','eng','jpn']){
+    const pi=p.parts.findIndex(x=>x&&x.subj===subj),part=p.parts[pi];
+    if(!part||!Array.isArray(part.qs)||part.qs.length<5){parts.push(buildPart(subj,PART_N[subj],lastStudyDay(),[]));continue;}
+    used++;const qs=[],seen=new Set(),L=learned(subj);
+    part.qs.forEach((x,qi)=>{let q=null;
+      try{
+        if(x.retry){const w=S.wrong[x.retry];if(w&&w.q.subj===subj)q=Object.assign({},w.q,{review:true});}
+        else if(x.gen){if(U[x.gen]&&U[x.gen].s===subj)for(let k=0;k<12&&!q;k++){const o=makeQ(x.gen);if(!seen.has(o.id))q=o;}}
+        else if(U[x.unit]&&U[x.unit].s===subj&&x.q&&typeof x.ans==='string'){
+          const base={unit:x.unit,subj,id:'ai:'+p.date+':'+pi+'.'+qi,q:String(x.q),ans:x.ans,exp:String(x.exp||''),hint:x.hint?String(x.hint):''};
+          if(x.kind==='choice'&&Array.isArray(x.choices)&&x.choices.includes(x.ans))q=Object.assign(base,{kind:'choice',choices:shuffle(x.choices.map(String))});
+          else if(x.kind==='input'){q=Object.assign(base,{kind:'input',accept:Array.isArray(x.accept)?x.accept.map(String):null});
+            if(q.accept&&!q.accept.includes(q.ans))q.accept.push(q.ans);
+            if(x.check==='num'&&typeof x.num==='number'){q.check='num';q.num=x.num;}
+            else if(x.check==='lin'&&Array.isArray(x.lin)&&x.lin.length===2){q.check='lin';q.lin=x.lin.map(Number);}}}
+      }catch(e){q=null;}
+      if(!q||seen.has(q.id)){q=null;for(let k=0;k<12;k++){const o=makeQ(pick(L).id);if(!seen.has(o.id)){q=o;break;}}} // 使えない問題はいつもの自動問題に
+      if(!q)return;seen.add(q.id);q.aid=p.date+'#'+pi+'.'+qi;qs.push(q);});
+    parts.push({subj,qs,pos:0,ok:0,done:false,score:null});}
+  if(!used)return null;
+  const reasons=[String(p.message||'')].concat((p.reasons||[]).map(String).slice(0,5)).filter(Boolean);
+  return {date:today(),parts,reasons,done:false,score:null,ai:p.date,parentNote:String(p.parentNote||'')};}
+function ensureDaily(){
+  const D=S.daily,fresh=!D||D.date!==today()||!D.parts;
+  if(!fresh){const p=aiPlan();if(!p||D.ai===p.date||D.parts.some(x=>x.pos>0))return false;}
+  S.daily=buildDaily();save();return true;}
+addEventListener('ai-plan',()=>{if(ensureDaily()&&!quiz)render();});
+function buildDaily(){
+  {const ai=aiPlan();if(ai){const d=aiDaily(ai);if(d)return d;}}
+  const prev=lastStudyDay(),reasons=[];
+  const parts=['math','eng','jpn'].map(s=>buildPart(s,PART_N[s],prev,reasons));
+  reasons.push('学校で今やっている単元（'+['math','eng','jpn'].map(s=>U[S.cur[s]].name).join('・')+'）も入れたよ。');
+  if(!prev)reasons.unshift('はじめての日なので、今の単元と復習をまぜたよ。あしたからは今日の結果で問題が変わるよ。');
+  return {date:today(),parts,reasons,done:false,score:null};}
+function shuffleKeepReviewFirst(qs){const r=qs.filter(q=>q.review),o=shuffle(qs.filter(q=>!q.review));// 復習は前半にちらす
+  const out=[];while(r.length||o.length){if(r.length&&(out.length%2===0||!o.length))out.push(r.shift());else if(o.length)out.push(o.shift());}return out;}
+
+/* ====== バッジ ====== */
+const BADGES=[
+ ['first','はじめの一歩','はじめて1問正解','1'],['d3','3日れんぞく','3日続けて学習','3'],['d7','1週間れんぞく','7日続けて学習','7'],['d30','30日れんぞく','30日続けて学習','30'],
+ ['c10','10コンボ','10問連続正解','C'],['perfect','パーフェクト','きょうのメニュー全問正解','P'],['ov10','苦手ハンター','まちがえた問題を10問克服','H'],
+ ['ok100','100問正解','合計100問正解','百'],['math50','数学マスター','数学で50問正解','数'],['eng50','英語マスター','英語で50問正解','英'],['jpn50','国語マスター','国語で50問正解','国']];
+function checkBadges(){const got=[];const st=streak();const cond={first:S.totalOk>=1,d3:st>=3,d7:st>=7,d30:st>=30,c10:S.maxCombo>=10,perfect:S.perfect>=1,ov10:S.overcome>=10,ok100:S.totalOk>=100,math50:S.subjOk.math>=50,eng50:S.subjOk.eng>=50,jpn50:S.subjOk.jpn>=50};
+  for(const [id,name] of BADGES){if(cond[id]&&!S.badges[id]){S.badges[id]=today();got.push(name);}}return got;}
+
+/* ====== ガチャ（小4版と共通の仕組み） ====== */
+// [id, 名前, レア, 形, 色, 豆知識]
+const ITEMS=[
+ ['n01','石英','N','crystal','#e8eef2','火成岩にふくまれる無色鉱物。きれいな結晶は「水晶」とよばれ、六角柱の形になる。'],
+ ['n02','長石','N','cube','#f3dcd0','白〜うすいもも色の無色鉱物。火成岩にいちばん多くふくまれている。'],
+ ['n03','黒雲母','N','rock','#3b3328','うすく板のようにはがれる有色鉱物。花こう岩の黒いつぶの正体。'],
+ ['n04','方解石','N','cube','#f6f1e3','石灰岩をつくる鉱物。うすい塩酸をかけると二酸化炭素のあわが出る。'],
+ ['n05','石こう','N','crystal','#f4f4ee','つめでもきずがつくほどやわらかい（モース硬度2）。ギプスやチョークの原料。'],
+ ['n06','岩塩','N','cube','#f7e9ec','塩化ナトリウム（食塩）の結晶。サイコロのような立方体にわれる。'],
+ ['n07','黄鉄鉱','N','cube','#d4b24c','金色に光るので「愚者の金（にせものの金）」ともよばれる。'],
+ ['n08','磁鉄鉱','N','gem','#2f3338','磁石につく黒い鉱物。砂場で磁石につく砂鉄の正体。'],
+ ['n09','蛍石','N','gem','#9b7fd4','紫外線を当てると光るものがある。「蛍光」という言葉のもとになった鉱物。'],
+ ['n10','滑石','N','rock','#d9e6d6','いちばんやわらかい鉱物（モース硬度1）。ベビーパウダーの原料。'],
+ ['n11','黒曜石','N','rock','#1b1d24','マグマが急に冷えてできた黒いガラスのような岩石。昔は矢じりやナイフにした。'],
+ ['n12','軽石','N','rock','#d8d0bd','ガスがぬけた穴がたくさんあり、水にうく。火山の噴出物。'],
+ ['n13','花こう岩','N','rock','#d7d0c8','白っぽい深成岩。マグマが地下でゆっくり冷えて、つぶが大きい（等粒状組織）。'],
+ ['n14','玄武岩','N','rock','#3f4447','黒っぽい火山岩。マグマが地表付近で急に冷えた（斑状組織）。'],
+ ['n15','砂岩','N','rock','#c9a77a','砂が積もって固まった堆積岩。つぶが丸みをおびている。'],
+ ['n16','石灰岩','N','rock','#e6e2d6','サンゴや貝がらなどが積もってできた堆積岩。セメントの原料。'],
+ ['r01','アメジスト','R','crystal','#8d5bc7','むらさき色の水晶。2月の誕生石。'],
+ ['r02','シトリン','R','crystal','#f2b838','黄色の水晶。11月の誕生石。'],
+ ['r03','マラカイト','R','round','#1f8f5f','しま模様の緑色の鉱物（くじゃく石）。昔は絵の具にも使われた。'],
+ ['r04','トルコ石','R','round','#3fc1c9','空のような青緑色の石。12月の誕生石。'],
+ ['r05','ガーネット','R','gem','#9b1c2e','深い赤色の石（ざくろ石）。1月の誕生石。'],
+ ['r06','ひすい','R','round','#3aa66b','新潟県の糸魚川でとれる、日本の「国石」。'],
+ ['r07','めのう','R','round','#c8734a','しま模様が美しい石英のなかま。'],
+ ['r08','こはく','R','round','#e39a2b','木のやに（樹脂）が化石になったもの。中に昔の虫が入っていることもある。'],
+ ['r09','ムーンストーン','R','round','#dfe8f5','青白くゆらめいて光る長石のなかま。6月の誕生石。'],
+ ['r10','菱マンガン鉱','R','gem','#e8798f','バラのようなピンク色の鉱物。'],
+ ['r11','ラピスラズリ','R','round','#2b4fb0','こい青の石。くだいて昔の高級な青い絵の具にした。'],
+ ['r12','アクアマリン','R','gem','#8fd3e8','海の水のような水色の石（ベリルのなかま）。3月の誕生石。'],
+ ['s01','ルビー','SR','gem','#d0103a','赤いコランダム。モース硬度9でとてもかたい。7月の誕生石。'],
+ ['s02','サファイア','SR','gem','#1d4fd8','赤以外のコランダム。ルビーと同じ鉱物で、色だけがちがう。9月の誕生石。'],
+ ['s03','エメラルド','SR','gem','#0f9d58','緑色のベリル。5月の誕生石。'],
+ ['s04','トパーズ','SR','gem','#f0a64b','モース硬度8。11月の誕生石。'],
+ ['s05','真珠','SR','round','#f4efe6','貝の体の中でつくられる宝石。6月の誕生石。'],
+ ['s06','オパール','SR','round','#c9e6f0','見る角度で虹色に光る。10月の誕生石。'],
+ ['s07','ペリドット','SR','gem','#9ccf2d','かんらん石の宝石名。マグマの中でできる。8月の誕生石。'],
+ ['s08','アレキサンドライト','SR','gem','#2e8a7a','太陽の光では緑、電球の光では赤っぽく、色が変わって見える。'],
+ ['x01','ダイヤモンド','SSR','gem','#e9f6ff','炭素だけでできた、いちばんかたい鉱物（モース硬度10）。4月の誕生石。'],
+ ['x02','ブラックオパール','SSR','round','#1a1f3a','黒い地に虹色が光る、とてもめずらしいオパール。'],
+ ['x03','隕石','SSR','meteor','#5a5148','宇宙から落ちてきた石。鉄でできたものもある。'],
+ ['x04','自然金','SSR','rock','#f2c230','地中で金がそのまま固まったもの。さびないので何千年も輝きつづける。']
+];
+const IT=Object.fromEntries(ITEMS.map(i=>[i[0],i]));
+const RATE=[['N',.60],['R',.28],['SR',.10],['SSR',.02]];
+function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;const f=v=>Math.max(0,Math.min(255,Math.round(k>0?v+(255-v)*k:v*(1+k))));return '#'+[f(r),f(g),f(b)].map(v=>v.toString(16).padStart(2,'0')).join('');}
+function itemSVG(it){const [id,,rar,shape,c]=it,l=shade(c,.55),d=shade(c,-.35),dd=shade(c,-.6);let g='';
+  if(shape==='gem')g=`<polygon points="30,22 70,22 86,40 50,86 14,40" fill="${c}" stroke="${dd}" stroke-width="2"/><polygon points="30,22 70,22 62,40 38,40" fill="${l}"/><polygon points="14,40 38,40 50,86" fill="${d}"/><polygon points="86,40 62,40 50,86" fill="${shade(c,-.15)}"/><polygon points="38,40 62,40 50,86" fill="${c}"/><line x1="30" y1="22" x2="38" y2="40" stroke="${dd}" stroke-width="1"/><line x1="70" y1="22" x2="62" y2="40" stroke="${dd}" stroke-width="1"/>`;
+  else if(shape==='crystal')g=`<polygon points="50,8 66,26 66,78 50,92 34,78 34,26" fill="${c}" stroke="${dd}" stroke-width="2"/><polygon points="50,8 50,92 34,78 34,26" fill="${l}"/><polygon points="50,8 66,26 50,32 34,26" fill="${shade(c,.75)}"/><polygon points="24,50 32,40 32,84 24,90" fill="${d}"/><polygon points="76,46 68,38 68,84 76,88" fill="${shade(c,-.15)}"/>`;
+  else if(shape==='cube')g=`<polygon points="50,14 84,30 50,46 16,30" fill="${l}" stroke="${dd}" stroke-width="2"/><polygon points="16,30 50,46 50,88 16,70" fill="${c}" stroke="${dd}" stroke-width="2"/><polygon points="84,30 50,46 50,88 84,70" fill="${d}" stroke="${dd}" stroke-width="2"/>`;
+  else if(shape==='round')g=`<defs><radialGradient id="rg${id}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${shade(c,.8)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></radialGradient></defs><ellipse cx="50" cy="52" rx="36" ry="32" fill="url(#rg${id})" stroke="${dd}" stroke-width="2"/>${id==='r03'||id==='r07'?`<path d="M20 52 Q50 30 80 52 M24 64 Q50 44 76 64" fill="none" stroke="${d}" stroke-width="3"/>`:''}${id==='s06'||id==='x02'?`<circle cx="40" cy="46" r="6" fill="#ff6fa8" opacity=".7"/><circle cx="58" cy="58" r="7" fill="#46e0b0" opacity=".7"/><circle cx="60" cy="40" r="5" fill="#ffd34d" opacity=".8"/><circle cx="44" cy="62" r="5" fill="#5aa8ff" opacity=".8"/>`:''}<ellipse cx="38" cy="38" rx="9" ry="5" fill="#fff" opacity=".6"/>`;
+  else if(shape==='meteor')g=`<path d="M18 56 L26 30 L48 18 L74 24 L86 46 L80 72 L56 86 L30 80 Z" fill="${c}" stroke="${dd}" stroke-width="2"/><circle cx="40" cy="44" r="8" fill="${d}"/><circle cx="62" cy="60" r="10" fill="${d}"/><circle cx="60" cy="34" r="5" fill="${d}"/><path d="M86 46 L98 30 M80 32 L94 16" stroke="#ff9a3d" stroke-width="4" stroke-linecap="round"/>`;
+  else{g=`<path d="M14 60 L22 34 L44 20 L70 24 L88 44 L84 70 L60 84 L28 80 Z" fill="${c}" stroke="${dd}" stroke-width="2"/><path d="M22 34 L44 20 L52 40 L30 50 Z" fill="${l}" opacity=".7"/><path d="M60 84 L84 70 L70 56 L56 66 Z" fill="${d}" opacity=".6"/>`;
+    if(id==='n13')g+=`<circle cx="40" cy="58" r="4" fill="#222"/><circle cx="60" cy="44" r="3" fill="#222"/><circle cx="66" cy="66" r="3" fill="#f0c9b8"/>`;
+    if(id==='n12')g+=`<circle cx="36" cy="56" r="3" fill="${d}"/><circle cx="52" cy="62" r="4" fill="${d}"/><circle cx="64" cy="44" r="3" fill="${d}"/><circle cx="48" cy="40" r="2" fill="${d}"/>`;
+    if(id==='x04')g+=`<path d="M30 40 l4 -8 l4 8 l-4 8 z M64 58 l3 -6 l3 6 l-3 6 z" fill="#fff8d0"/>`;}
+  const spark=rar==='SSR'||rar==='SR'?`<path d="M82 14 l3 8 l8 3 l-8 3 l-3 8 l-3 -8 l-8 -3 l8 -3 z" fill="#fff6b0" stroke="#d9a21b" stroke-width="1"/>`:'';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${g}${spark}</svg>`;}
+function giveCoins(n,why){if(n<=0)return;S.coins+=n;if(why)pendingTk.push(`コイン +${n}（${why}）`);}
+let pendingTk=[];
+function flushTickets(){if(pendingTk.length){toast(pendingTk.join('　'));pendingTk=[];sfx('coin');}}
+function loginBonus(){if(S.login!==today()){const first=!S.login&&!S.pulls&&!S.xp;S.login=today();if(first)giveCoins(20,'はじめてのプレゼント');else giveCoins(3,'ログインボーナス');save();}}
+const COST=10,COST10=90,REFUND={N:2,R:4,SR:8,SSR:20};
+function rollRarity(minSR){if(S.pity>=29)return 'SSR';if(minSR){return Math.random()<.02/.12?'SSR':'SR';}let r=Math.random(),a=0;for(const [k,p] of RATE){a+=p;if(r<a)return k;}return 'N';}
+function pull1(minSR){S.pulls++;const rar=rollRarity(minSR);S.pity=rar==='SSR'?0:S.pity+1;
+  const it=pick(ITEMS.filter(i=>i[2]===rar));const isNew=!S.owned[it[0]];S.owned[it[0]]=(S.owned[it[0]]||0)+1;
+  let sh=0;if(!isNew){sh=REFUND[rar];S.coins+=sh;}else S.seen[it[0]]=false;return {it,isNew,sh};}
+const RANK={N:0,R:1,SR:2,SSR:3};
+function pull(n){const cost=n===10?COST10:COST;if(S.coins<cost)return null;S.coins-=cost;const res=[];
+  for(let i=0;i<n;i++)res.push(pull1(n===10&&i===9&&!res.some(r=>RANK[r.it[2]]>=2)));save();return res;}
+
+/* ====== 効果音・演出 ====== */
+let AC=null;
+function sfx(kind,combo){if(!S.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){return;}
+  const t0=AC.currentTime;const tone=(f,st,du,type,vol)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+st);g.gain.linearRampToValueAtTime(vol||.18,t0+st+.01);g.gain.exponentialRampToValueAtTime(.001,t0+st+du);o.connect(g);g.connect(AC.destination);o.start(t0+st);o.stop(t0+st+du+.05);};
+  const up=Math.pow(2,Math.min(combo||0,12)/12);
+  if(kind==='ok'){tone(784*up,0,.12,'triangle');tone(1175*up,.08,.22,'triangle');}
+  else if(kind==='ng'){tone(220,0,.18,'square',.08);tone(185,.12,.25,'square',.08);}
+  else if(kind==='laugh'){[440,392,440,392].forEach((f,i)=>tone(f,i*.09,.08,'sawtooth',.05));}
+  else if(kind==='coin'){tone(988,0,.08,'square',.08);tone(1319,.07,.25,'square',.08);}
+  else if(kind==='tick'){tone(660,0,.05,'square',.06);}
+  else if(kind==='lv'){[523,659,784,1047].forEach((f,i)=>tone(f,i*.1,.3,'triangle'));}
+  else if(kind==='N'){tone(660,0,.25,'triangle');}
+  else if(kind==='R'){tone(660,0,.2,'triangle');tone(880,.1,.3,'triangle');}
+  else if(kind==='SR'){[659,880,1109,1319].forEach((f,i)=>tone(f,i*.08,.35,'triangle'));}
+  else if(kind==='SSR'){[523,659,784,1047,784,1047,1319,1568].forEach((f,i)=>tone(f,i*.11,.4,'triangle',.16));tone(262,0,1.2,'sine',.12);}}
+const RM=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function sparkle(el,n){if(RM()||!el)return;const r=el.getBoundingClientRect();const cols=['#ffd34d','#ff8a3d','#47e0a0','#4facfe','#ff6fa8'];
+  for(let i=0;i<(n||14);i++){const s=document.createElement('span');s.className='spark';s.style.left=(r.left+r.width*Math.random())+'px';s.style.top=(r.top+10)+'px';s.style.background=pick(cols);
+    const a=Math.random()*Math.PI*2,d=40+Math.random()*70;s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',(Math.sin(a)*d-30)+'px');document.body.appendChild(s);setTimeout(()=>s.remove(),900);}}
+function floatText(el,t){if(!el)return;const f=document.createElement('span');f.className='float';f.textContent=t;f.style.right='16px';f.style.top='8px';el.appendChild(f);setTimeout(()=>f.remove(),1100);}
+function confetti(){if(RM())return;const c=$('#confetti');c.hidden=false;c.width=innerWidth;c.height=innerHeight;const x=c.getContext('2d');
+  const ps=Array.from({length:160},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,vx:(Math.random()-.5)*3,vy:2+Math.random()*3,r:Math.random()*6,c:pick(['#ff5f6d','#ffc371','#47e0a0','#4facfe','#b86bff','#ffd34d']),a:Math.random()*6}));
+  let n=0;(function f(){x.clearRect(0,0,c.width,c.height);ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.a+=.1;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-4,-2,8+p.r,4);x.restore();});if(++n<200)requestAnimationFrame(f);else{x.clearRect(0,0,c.width,c.height);c.hidden=true;}})();}
+function showOv(html){const o=$('#ov');o.innerHTML=html;o.hidden=false;}
+function closeOv(){const o=$('#ov');o.hidden=true;o.innerHTML='';}
+function showLevelUp(l){sfx('lv');showOv(`<div class="box"><div class="lvup">LEVEL UP!</div><h2>レベル ${l}「${LVNAME[Math.min(l,9)]}」</h2><p>この調子でがんばろう！</p><button class="btn" data-act="close-ov">OK</button></div>`);if(l%5===0)confetti();}
+function capsuleSVG(){return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#f4f1ff" stroke="#2a2440" stroke-width="3"/><path d="M6 50 A44 44 0 0 1 94 50 Z" fill="#e2702b" stroke="#2a2440" stroke-width="3"/><rect x="6" y="47" width="88" height="6" fill="#2a2440"/><circle cx="50" cy="50" r="9" fill="#f4f1ff" stroke="#2a2440" stroke-width="3"/><ellipse cx="32" cy="28" rx="10" ry="5" fill="#fff" opacity=".6"/></svg>`;}
+let pulling=false;
+function doPull(n){if(pulling)return;const res=pull(n);if(!res){toast(`コインが足りません（${n===10?COST10:COST}コイン必要）。問題に正解するとたまるよ`);return;}pulling=true;renderTop();
+  const best=res.reduce((a,r)=>RANK[r.it[2]]>RANK[a]?r.it[2]:a,'N');
+  showOv(`<div class="box"><div class="cap shake" id="cap"><div class="glow" id="glow"></div>${capsuleSVG()}</div><p id="gmsg">${n===10?'10連ガチャ！':'ドキドキ…'}</p></div>`);
+  const fast=RM();[0,450,900].forEach(t=>setTimeout(()=>sfx('tick'),fast?0:t));
+  setTimeout(()=>{const g=$('#glow');if(g){g.classList.add('on',best);}const m=$('#gmsg');if(m)m.textContent=best==='SSR'?'に、虹色…！？':best==='SR'?'金色に光った！':best==='R'?'青く光った！':'パカッ';},fast?0:1400);
+  setTimeout(()=>{sfx(best);if(best==='SSR')confetti();
+    const again=`<div class="row" style="justify-content:center">${S.coins>=COST?`<button class="btn" data-act="pull">もう1回（${COST}コイン）</button>`:''}${S.coins>=COST10?`<button class="btn" data-act="pull10">10連（${COST10}コイン）</button>`:''}<button class="btn ghost" data-act="close-ov" style="color:var(--night-ink);border-color:#556">とじる</button></div><p class="small">のこり ${S.coins} コイン</p>`;
+    if(res.length===1){const r=res[0],it=r.it,rar=it[2];
+      showOv(`<div class="box reveal"><div class="row" style="justify-content:center"><span class="rar ${rar}">${rar}</span>${r.isNew?'<span class="newb">NEW!</span>':''}</div>${itemSVG(it)}<h2>${esc(it[1])}</h2><p class="fact">${esc(it[5])}</p>
+      <p class="small">${r.isNew?'図鑑に登録しました！':`もう持っていたので、コイン +${r.sh}`}</p>${again}</div>`);}
+    else{const ref=res.reduce((a,r)=>a+r.sh,0),nw=res.filter(r=>r.isNew).length;
+      showOv(`<div class="box reveal" style="max-width:640px"><h2>10連の結果</h2><div class="dex" style="width:100%;grid-template-columns:repeat(5,minmax(0,1fr))">${res.map(r=>`<div class="cell ${r.it[2]}" style="color:var(--ink)">${r.isNew?'<span class="new">NEW</span>':''}${itemSVG(r.it)}<span class="nm">${esc(r.it[1])}</span><span class="rar ${r.it[2]}">${r.it[2]}</span></div>`).join('')}</div>
+      <p class="small">新しく図鑑に ${nw}種 登録！${ref?`　だぶりのコイン +${ref}`:''}</p>${again}</div>`);}
+    pulling=false;renderTop();},fast?200:2400);}
+
+/* ====== 画面 ====== */
+let tab='home',practiceSubj='math',quiz=null;
+const TABS=[['home','きょう'],['practice','練習'],['review','復習'],['gacha','ガチャ'],['record','記録'],['settings','設定']];
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2200);}
+function renderTop(){const lv=level(),st=streak();
+  $('#stats').innerHTML=`<span class="stat fire" title="連続学習日数"><span class="k">れんぞく</span><span class="num">${st}</span>日</span>
+  <span class="stat" title="レベル"><span class="k">Lv</span><span class="num">${lv.l}</span><span class="k">${LVNAME[Math.min(lv.l,9)]}</span><span class="lvbar"><i style="width:${Math.round(lv.cur/lv.need*100)}%"></i></span></span>
+  <span class="stat"><span class="k">XP</span><span class="num">${S.xp}</span></span>
+  <span class="stat" title="ガチャコイン" style="color:var(--gold)"><span class="k">コイン</span><span class="num">${S.coins}</span></span>`;
+  const wn=Object.keys(S.wrong).length;
+  $('#tabs').innerHTML=TABS.map(([id,n])=>`<button role="tab" aria-selected="${tab===id&&!quiz}" data-tab="${id}">${n}${id==='review'&&wn?`<span class="badge">${wn}</span>`:''}${id==='gacha'&&S.coins>=COST?`<span class="badge" style="background:var(--accent)">${Math.floor(S.coins/COST)}回</span>`:''}</button>`).join('');}
+function go(t){tab=t;quiz=null;render();window.scrollTo(0,0);}
+function render(){renderTop();const v=$('#view');
+  if(quiz){renderQuiz();return;}
+  v.innerHTML=({home:vHome,practice:vPractice,review:vReview,gacha:vGacha,record:vRecord,settings:vSettings})[tab]();
+  if(tab==='gacha'){let ch=false;for(const k in S.seen)if(S.seen[k]===false){S.seen[k]=true;ch=true;}if(ch)save();}
+  if(tab==='settings')bindSettings();}
+
+function stampsHTML(){let h='';for(let i=13;i>=0;i--){const d=addDays(today(),-i),x=S.days[d];const cls=x&&x.daily?'on':x&&x.n?'part':'';h+=`<div class="stampd ${cls} ${i===0?'today':''}" title="${d}${x?`：${x.ok}/${x.n}問正解`:''}">${x&&x.daily?'★':Number(d.slice(8))}</div>`;}return h;}
+function vHome(){
+  ensureDaily();
+  const D=S.daily,tot=D.parts.reduce((a,p)=>a+p.qs.length,0),min=Math.round(((S.days[today()]||{}).sec||0)/60);
+  const wn=Object.keys(S.wrong).length;
+  const weak=UNITS.map(u=>({u,a:unitAcc(u.id)})).filter(x=>x.a.n>=3&&x.a.r<.7).sort((a,b)=>a.a.r-b.a.r).slice(0,3);
+  return `<div class="wrap" style="gap:16px">
+  <section class="panel">
+    <div class="today-hero">
+      <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+        <p class="muted small">${today().replace(/-/g,'/')} のメニュー（3教科・${tot}問・目安${GOAL_MIN}分）${D.ai?'　きのうの結果を見て作った、きみ専用の問題':''}</p>
+        <h2>${D.done?`きょうのメニュー完了！ ${D.score}/${tot}問正解`:'きょうのメニューに挑戦しよう'}</h2>
+        <ul class="reasons small">${D.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;min-width:12em"><span class="small">きょうの学習時間 <b class="num">${min}</b> / ${GOAL_MIN}分</span><span class="prog" style="display:block"><i style="width:${Math.min(100,min/GOAL_MIN*100)}%"></i></span></div>
+    </div>
+    <div class="parts">${D.parts.map((p,k)=>`<div class="part ${p.done?'fin':''}"><span class="chip ${p.subj}">${SUBJ[p.subj].name}</span>
+      <span class="num">${p.done?`完了 ${p.score}/${p.qs.length}問正解`:p.pos?`${p.pos}/${p.qs.length}問 まで進んだ`:`${p.qs.length}問`}</span>
+      <span class="meter" style="width:100%"><i style="width:${p.pos/p.qs.length*100}%;background:var(--${p.subj})"></i></span>
+      ${p.done?`<button class="btn sm ghost" data-act="redo-part" data-k="${k}">もう一回</button>`:`<button class="btn sm" data-act="part" data-k="${k}">${p.pos?'つづきから':'はじめる'}</button>`}</div>`).join('')}</div>
+    <p class="small muted">好きな教科から始めてOK。とちゅうで「やめる」を押しても、つづきから再開できます。3つ全部終わるとスタンプ！</p>
+    <div class="row"><button class="btn sm ghost" data-act="report">おうちの人に報告</button></div>
+    <div id="report"></div>
+  </section>
+  <section class="panel">
+    <div class="row" style="justify-content:space-between"><h3>スタンプカード（2週間）</h3><span class="small muted">★＝メニュー完了</span></div>
+    <div class="stamps">${stampsHTML()}</div>
+  </section>
+  <div class="grid2">
+    <section class="panel"><h3>まちがえた問題</h3>
+      <p>${wn?`<b class="num" style="font-size:1.6rem">${wn}</b> 問がのこっています。2回つづけて正解すると「克服」！`:'いまは0問。この調子！'}</p>
+      <p class="small muted">これまでに克服：${S.overcome}問</p>
+      ${wn?'<div><button class="btn sm" data-act="review">復習する</button></div>':''}</section>
+    <section class="panel"><h3>苦手な単元</h3>
+      ${weak.length?`<div class="bars">${weak.map(w=>barHTML(w.u,w.a)).join('')}</div><div><button class="btn sm ghost" data-act="weak">苦手だけ練習</button></div>`:'<p class="muted">まだデータが少ないよ。問題を解くとここに出てきます。</p>'}</section>
+  </div></div>`;}
+function barHTML(u,a){const r=a.r==null?0:a.r,c=r>=.8?'var(--ok)':r>=.6?'var(--gold)':'var(--ng)';
+  return `<div class="bar"><span><span class="chip ${u.s}" style="margin-right:4px">${SUBJ[u.s].name[0]}</span>${esc(u.name)}</span><span class="tr"><i style="width:${Math.round(r*100)}%;background:${c}"></i></span><span class="num small">${a.n?Math.round(r*100)+'%':'—'} <span class="muted">${a.n?`(${a.n})`:''}</span></span></div>`;}
+
+function vPractice(){
+  const list=UNITS.filter(u=>u.s===practiceSubj);const ci=list.findIndex(u=>u.id===S.cur[practiceSubj]);
+  const chs=[];list.forEach((u,i)=>{let c=chs.find(x=>x.ch===u.ch);if(!c){c={ch:u.ch,us:[]};chs.push(c);}c.us.push([u,i]);});
+  return `<section class="panel">
+    <div class="subjtabs">${Object.entries(SUBJ).map(([k,v])=>`<button class="${k}" aria-pressed="${practiceSubj===k}" data-subj="${k}">${v.name}</button>`).join('')}</div>
+    <p class="small muted">単元を選ぶと10問出ます。<span class="chip gray">予習</span> はまだ学校で習っていない（と設定されている）単元です。</p>
+    ${chs.map(c=>`<div class="chap"><h3>${esc(c.ch)}</h3>${c.us.map(([u,i])=>{const a=unitAcc(u.id),r=a.r==null?0:a.r,col=r>=.8?'var(--ok)':r>=.6?'var(--gold)':'var(--ng)';
+      return `<button class="unit" data-unit="${u.id}"><span class="nm">${esc(u.name)} ${u.id===S.cur[practiceSubj]?'<span class="chip '+u.s+'">今ここ</span>':''}${!u.always&&i>ci?'<span class="chip gray">予習</span>':''}</span><span class="meter" title="正答率"><i style="width:${Math.round(r*100)}%;background:${col}"></i></span><span class="num small muted" style="width:3.2em;text-align:right">${a.n?Math.round(r*100)+'%':'—'}</span></button>`;}).join('')}</div>`).join('')}
+  </section>`;}
+
+function vReview(){
+  const ws=Object.values(S.wrong).sort((a,b)=>a.q.unit<b.q.unit?-1:1);
+  if(!ws.length)return `<section class="panel"><h2>まちがえた問題</h2><p>いまは0問です。これまでに ${S.overcome}問 克服しました。</p></section>`;
+  return `<section class="panel"><div class="row" style="justify-content:space-between"><h2>まちがえた問題（${ws.length}問）</h2><button class="btn" data-act="review">復習スタート（最大10問）</button></div>
+  <p class="small muted">同じ問題に2回つづけて正解すると、リストから消えて「克服」になります。●が正解の回数です。</p>
+  <div class="wl">${ws.map(w=>`<div class="wi"><span class="chip ${w.q.subj}">${SUBJ[w.q.subj].name}</span><div class="q"><div class="small muted">${esc(U[w.q.unit]?U[w.q.unit].name:'')}</div>${rich(w.q.q)}</div><span class="dots"><i class="${w.ok>=1?'on':''}"></i><i class="${w.ok>=2?'on':''}"></i></span></div>`).join('')}</div></section>`;}
+
+function vGacha(){
+  const own=ITEMS.filter(i=>S.owned[i[0]]).length;
+  const byR=['N','R','SR','SSR'].map(r=>{const all=ITEMS.filter(i=>i[2]===r);return `<span class="rar ${r}">${r}</span> <span class="num">${all.filter(i=>S.owned[i[0]]).length}/${all.length}</span>`;}).join('　');
+  return `<section class="panel"><div class="gtop"><div style="display:flex;flex-direction:column;gap:8px">
+    <h2>鉱物・宝石ガチャ</h2>
+    <div class="tix"><span><b class="num">${S.coins}</b> コイン</span><span class="small muted">SSR確定まであと ${30-S.pity}回</span></div>
+    <p class="small muted">コインのため方：1問正解 +1（5コンボ以上は +2）／きょうのメニュークリア +10／まちがえた問題を克服 +3／正解の8%で「ラッキー」+5／バッジ +20／レベルアップ +10／その日の目標60分を達成 +10／その日はじめて開くと +3</p>
+    <p class="small muted">出る確率：N 60%・R 28%・SR 10%・SSR 2%。30回以内に必ずSSRが1つ出ます。だぶったらコインが返ってきます（N 2・R 4・SR 8・SSR 20）。</p></div>
+    <div style="display:flex;flex-direction:column;gap:10px;align-items:center"><button class="btn gbtn" data-act="pull" ${S.coins>=COST?'':'disabled'}>1回 ${COST}コイン</button>
+    <button class="btn sm" data-act="pull10" ${S.coins>=COST10?'':'disabled'}>10連 ${COST10}コイン（SR以上1つ確定）</button></div></div></section>
+  <section class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h3>図鑑 ${own}/${ITEMS.length}</h3><span class="small">${byR}</span></div>
+   <div class="dex">${ITEMS.map(i=>S.owned[i[0]]?`<button class="cell ${i[2]}" data-item="${i[0]}">${S.seen[i[0]]===false?'<span class="new">NEW</span>':''}<span class="cnt">×${S.owned[i[0]]}</span>${itemSVG(i)}<span class="nm">${esc(i[1])}</span><span class="rar ${i[2]}">${i[2]}</span></button>`:`<div class="cell none"><svg viewBox="0 0 100 100"><text x="50" y="62" text-anchor="middle" font-size="40" fill="currentColor">？</text></svg><span class="nm">？？？</span><span class="rar ${i[2]}">${i[2]}</span></div>`).join('')}</div></section>`;}
+function vRecord(){
+  let n=0,ok=0;for(const x of Object.values(S.days)){n+=x.n;ok+=x.ok;}
+  const studyDays=Object.values(S.days).filter(x=>x.n).length;
+  const since=addDays(today(),-7);
+  const weekly=['math','eng','jpn'].map(s=>{let o=0,t=0;UNITS.filter(u=>u.s===s).forEach(u=>{const a=unitAcc(u.id,since);o+=a.o;t+=a.n;});return [s,o,t];});
+  return `<section class="panel"><h2>がんばりの記録</h2>
+   <div class="kpis"><div class="kpi"><b class="num">${studyDays}</b><span>学習した日</span></div><div class="kpi"><b class="num">${n}</b><span>解いた問題</span></div><div class="kpi"><b class="num">${n?Math.round(ok/n*100):0}%</b><span>正答率</span></div><div class="kpi"><b class="num">${S.overcome}</b><span>克服した問題</span></div></div>
+   <div class="note"><b>おうちの人へ（この1週間）</b><br>${weekly.map(([s,o,t])=>`${SUBJ[s].name}：${t?`${t}問中 ${o}問正解（${Math.round(o/t*100)}%）`:'まだ取り組んでいません'}`).join('　/　')}<br>
+   学校の進度の設定：${['math','eng','jpn'].map(s=>SUBJ[s].name+'「'+U[S.cur[s]].name+'」').join('、')}（「設定」で変えられます）</div></section>
+  ${['math','eng','jpn'].map(s=>`<section class="panel" style="margin-top:16px"><h3><span class="chip ${s}">${SUBJ[s].name}</span> 単元ごとの正答率</h3><div class="bars">${UNITS.filter(u=>u.s===s).map(u=>barHTML(u,unitAcc(u.id))).join('')}</div></section>`).join('')}
+  <section class="panel" style="margin-top:16px"><h3>バッジ</h3><div class="badges">${BADGES.map(([id,name,d,ic])=>`<div class="bdg ${S.badges[id]?'got':''}"><span class="ic">${ic}</span><span class="t"><b>${name}</b><br><span class="muted">${d}</span></span></div>`).join('')}</div></section>`;}
+
+function vSettings(){
+  return `<section class="panel"><h2>設定</h2>
+   <div class="setrow"><label for="nm">名前</label><input id="nm" type="text" value="${esc(S.name||'')}" placeholder="報告に入る名前（なくてもOK）" style="font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);min-width:0"></div>
+   <div class="setrow"><label for="snd">効果音</label><select id="snd"><option value="1" ${S.sound?'selected':''}>オン</option><option value="0" ${S.sound?'':'selected'}>オフ</option></select></div>
+   <div class="setrow"><label for="tnt">ライバル</label><select id="tnt">${[[3,'つよめ（煽りまくる）'],[2,'ふつう'],[1,'やさしい（はげます）'],[0,'なし']].map(([v,l])=>`<option value="${v}" ${S.taunt===v?'selected':''}>${l}</option>`).join('')}</select></div>
+   <h3>学校で今やっている単元</h3>
+   <p class="small muted">ここで選んだ単元までを「習った範囲」として、きょうのメニューに出します。最初は12月ごろの進度を推測して入れてあります（数学：教育出版、国語・英語：光村図書の教科書の順番を想定）。</p>
+   ${['math','eng','jpn'].map(s=>`<div class="setrow"><label for="cur-${s}"><span class="chip ${s}">${SUBJ[s].name}</span></label><select id="cur-${s}" data-cur="${s}">${UNITS.filter(u=>u.s===s&&!u.always).map(u=>`<option value="${u.id}" ${S.cur[s]===u.id?'selected':''}>${esc(u.ch)}：${esc(u.name)}</option>`).join('')}</select></div>`).join('')}
+  </section>
+  <section class="panel" style="margin-top:16px"><h3>記録のバックアップ</h3>
+   <p class="small">記録はこのPCのこのブラウザの中に保存されます。別のPCやブラウザでは引きつげないので、ときどき「バックアップコード」をコピーしてメモしておくと安心です。</p>
+   <div class="row"><button class="btn sm" id="bk-copy">バックアップコードをコピー</button></div>
+   <textarea id="bk-text" aria-label="バックアップコード" placeholder="ここにバックアップコードをはりつけて「読みこむ」を押すと、記録をもどせます"></textarea>
+   <div class="row"><button class="btn sm ghost" id="bk-load">読みこむ</button></div>
+  </section>
+  <section class="panel" style="margin-top:16px"><h3>記録をリセット</h3>
+   <p class="small muted">すべての記録（XP、バッジ、まちがえた問題）が消えます。</p>
+   <div class="row" id="reset-area"><button class="btn sm ghost" id="reset1">リセットする…</button></div>
+  </section>`;}
+function bindSettings(){
+  document.querySelectorAll('[data-cur]').forEach(el=>el.addEventListener('change',()=>{S.cur[el.dataset.cur]=el.value;if(S.daily&&S.daily.parts&&!S.daily.parts.some(p=>p.pos>0))S.daily=null;save();toast('進度を変更しました');}));
+  $('#tnt').addEventListener('change',e=>{S.taunt=+e.target.value;save();toast('ライバルの設定を変えました');});
+  $('#snd').addEventListener('change',e=>{S.sound=e.target.value==='1';save();toast(S.sound?'効果音をオンにしました':'効果音をオフにしました');});
+  $('#nm').addEventListener('change',e=>{S.name=e.target.value.trim().slice(0,20);save();toast('名前を保存しました');});
+  $('#bk-copy').onclick=()=>{const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));const ta=$('#bk-text');ta.value=code;
+    const done=()=>toast('コピーしました。メモ帳などに保存してね');
+    try{navigator.clipboard.writeText(code).then(done,()=>{ta.select();toast('下の文字を選んだので Ctrl+C でコピーしてね');});}catch(e){ta.select();toast('下の文字を選んだので Ctrl+C でコピーしてね');}};
+  $('#bk-load').onclick=()=>{try{const o=JSON.parse(decodeURIComponent(escape(atob($('#bk-text').value.trim()))));if(!o||o.v!==1)throw 0;S=Object.assign(blank(),o);save();toast('記録を読みこみました');render();}catch(e){toast('コードが正しくありません。全部コピーできているか確認してね');}};
+  $('#reset1').onclick=()=>{$('#reset-area').innerHTML='<span class="small">本当に消しますか？</span><button class="btn sm" id="reset2" style="background:var(--ng)">消す</button><button class="btn sm ghost" id="reset0">やめる</button>';
+    $('#reset2').onclick=()=>{S=blank();save();toast('リセットしました');go('home');};$('#reset0').onclick=()=>render();};}
+
+/* ====== 親への報告 ====== */
+function reportText(){
+  const d=today(),x=S.days[d]||{n:0,ok:0,sec:0},lg=S.log[d]||{};
+  const per={math:[0,0],eng:[0,0],jpn:[0,0]},bad=[];
+  for(const [uid,[o,n]] of Object.entries(lg)){const u=U[uid];if(!u)continue;per[u.s][0]+=o;per[u.s][1]+=n;if(o<n)bad.push(`${SUBJ[u.s].name}「${u.name}」${o}/${n}`);}
+  const D=S.daily&&S.daily.date===d?S.daily:null;
+  const L=[];
+  L.push(`【中1まなびクエスト 学習報告】${S.name?S.name+' ':''}${d.replace(/-/g,'/')}`);
+  if(!x.n){L.push('きょうはまだ学習していません。');}
+  else{
+    {const m=Math.round((x.sec||0)/60);L.push(`・学習時間：約${Math.max(1,m)}分（目標${GOAL_MIN}分：${m>=GOAL_MIN?'達成':`あと${GOAL_MIN-m}分`}）`);}
+    L.push(`・解いた問題：${x.n}問（正解 ${x.ok}問・${Math.round(x.ok/x.n*100)}%）`);
+    if(D&&D.parts)L.push('・きょうのメニュー：'+D.parts.map(p=>`${SUBJ[p.subj].name} ${p.done?`完了 ${p.score}/${p.qs.length}`:p.pos?`とちゅう ${p.pos}/${p.qs.length}`:'未着手'}`).join('、')+(D.done?'（全部完了）':''));
+    L.push('・教科別：'+['math','eng','jpn'].filter(s=>per[s][1]).map(s=>`${SUBJ[s].name} ${per[s][0]}/${per[s][1]}`).join('、'));
+    if(bad.length)L.push('・まちがえた単元：'+bad.join('、'));
+  }
+  if(D&&D.ai&&D.parentNote)L.push('・きょうの問題のねらい：'+D.parentNote);
+  L.push(`・連続学習：${streak()}日　レベル：${level().l}　のこりの復習問題：${Object.keys(S.wrong).length}問（克服 ${S.overcome}問）`);
+  return L.join('\n');}
+function showReport(){
+  const box=$('#report');if(!box)return;const t=reportText();
+  box.innerHTML=`<div class="note" style="display:flex;flex-direction:column;gap:8px"><b>おうちの人への報告</b><textarea id="rep-text" aria-label="報告の文章" readonly style="min-height:130px">${esc(t)}</textarea>
+  <div class="row"><button class="btn sm" id="rep-copy">コピーする</button><span class="small muted">${CONFIG.reportUrl?'結果はおうちの人に自動で送られています。この文章をコピーして送ることもできます':'コピーして、LINEやメールでおうちの人に送ってね'}</span></div></div>`;
+  $('#rep-copy').onclick=()=>{const ta=$('#rep-text');const fb=()=>{ta.focus();ta.select();toast('文字を選んだので Ctrl+C でコピーしてね');};
+    try{navigator.clipboard.writeText(t).then(()=>toast('コピーしました。LINEなどに貼りつけて送ってね'),fb);}catch(e){fb();}};}
+
+function sendReport(Q){
+  if(!CONFIG.reportUrl)return;
+  const d=today(),x=S.days[d]||{};
+  const subs=Array.from(new Set(Q.qs.map(q=>q.subj)));
+  const weak=UNITS.filter(u=>{const a=unitAcc(u.id);return a.n>=3&&a.r<.7;}).map(u=>SUBJ[u.s].name+'「'+u.name+'」');
+  const body={child:CONFIG.child,name:S.name||'',date:d,subject:subs.length>1?'3教科':SUBJ[subs[0]].name,mode:Q.mode==='daily'?'menu':Q.mode,title:Q.title,score:Q.ok,total:Q.qs.length,
+    wrong:Q.wrongs.map(q=>({unit:U[q.unit]?U[q.unit].name:'',q:q.q.replace(/[【】]/g,'').replace(/\n/g,' '),a:q.ans})),
+    todayN:x.n||0,todayOk:x.ok||0,streak:streak(),weak,report:reportText(),time:hhmm(),minutes:Math.round((x.sec||0)/60),goalMin:GOAL_MIN,allDone:false,parts:[]};
+  if(Q.allDone&&S.daily&&S.daily.parts&&!S.daily.sentDone){S.daily.sentDone=true;save();body.allDone=true;
+    body.parts=S.daily.parts.map(p=>({subject:SUBJ[p.subj].name,score:p.score||0,total:p.qs.length}));body.allWrong=body.parts.reduce((a,p)=>a+p.total-p.score,0);}
+  postReport(body);}
+
+/* ====== クイズ ====== */
+function hhmm(){const t=new Date();return t.getHours()+':'+String(t.getMinutes()).padStart(2,'0');}
+function postReport(body){try{fetch(CONFIG.reportUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).catch(()=>{});}catch(e){}}
+// その日はじめて問題を始めたときだけ「始めました」を送る（LINE通知用）
+function notifyStart(title){if(!CONFIG.reportUrl||S.startSent===today())return;S.startSent=today();save();postReport({child:CONFIG.child,event:'start',name:S.name||'',date:today(),time:hhmm(),title});}
+function startQuiz(qs,title,mode,part){if(!qs.length){toast('問題がありません');return;}notifyStart(title);quiz={qs,title,mode,i:0,ok:0,combo:0,xp:0,answered:false,wrongs:[],last:null,t:Date.now(),part};
+  if(part!=null){const P=S.daily.parts[part];quiz.i=Math.min(P.pos,qs.length);quiz.ok=P.ok;quiz.rv=P.pos-P.ok;}render();window.scrollTo(0,0);}
+function renderQuiz(){
+  const Q=quiz;
+  if(Q.i>=Q.qs.length){renderResult();return;}
+  const q=Q.qs[Q.i],u=U[q.unit];
+  $('#view').innerHTML=`<section class="panel quiz ${Q.combo>=5?'fever':''}">
+   <div class="row" id="vs" style="justify-content:center">${vsHTML()}</div>
+   <div class="qhead"><div class="row"><span class="chip ${q.subj}">${SUBJ[q.subj].name}</span><span class="small muted">${esc(u?u.name:'')}</span>${q.review?'<span class="chip ng">復習</span>':''}</div>
+     <div class="row small"><span class="combo" id="combo">${Q.combo>=2?Q.combo+'コンボ！':''}</span><span class="num muted">${Q.i+1} / ${Q.qs.length}</span><button class="btn sm ghost" data-act="quit">やめる</button></div></div>
+   <div class="prog"><i style="width:${Q.i/Q.qs.length*100}%"></i></div>
+   <div class="qtext">${rich(q.q)}</div>
+   ${q.kind==='choice'?`<div class="choices">${q.choices.map((c,k)=>`<button class="choice" data-choice="${k}"><span class="kbd">${k+1}</span><span>${esc(c)}</span></button>`).join('')}</div>`
+     :`<form class="ansrow" id="ansform" autocomplete="off"><input id="ans" type="text" inputmode="text" aria-label="答え" placeholder="${esc(q.hint||'答えを入力')}"><button class="btn" type="submit">こたえる</button></form><p class="hint">${q.check==='num'||q.check==='lin'?'マイナスは「-」でOK。全角でも大丈夫。':''}</p>`}
+   <div id="fb"></div></section>`;
+  Q.answered=false;
+  if(q.kind==='input'){const f=$('#ansform');f.onsubmit=e=>{e.preventDefault();const v=$('#ans').value;if(!v.trim()){toast('答えを入力してね');return;}answer(v);};setTimeout(()=>{const a=$('#ans');if(a)a.focus();},30);}
+}
+function isRight(q,v){
+  if(q.kind==='choice')return v===q.ans;
+  const s=norm(v);
+  if(q.check==='lin'){const p=parseLin(s);return !!p&&p.a===q.lin[0]&&p.b===q.lin[1];}
+  if(q.check==='num'){const t=s.replace(/^[a-z]=/,'').replace(/(円|人|年後|cm|個)$/,'');return t!==''&&/^[-+]?\d+(\.\d+)?$/.test(t)&&Number(t)===q.num;}
+  const t=s.replace(/(cm[²³23]?)$/,'');
+  return (q.accept||[q.ans]).some(a=>norm(a)===t);}
+/* ====== ライバル（煽り）とごほうび演出 ====== */
+const RIVAL='ジン';
+function rivalSVG(mood){const face=mood==='sad'?'<path d="M38 66 Q50 58 62 66" stroke="#2a1d1d" stroke-width="3" fill="none"/><path d="M70 40 q4 8 0 12" stroke="#5ab4ff" stroke-width="3" fill="none"/>':'<path d="M36 62 Q52 74 66 60" stroke="#2a1d1d" stroke-width="3" fill="none"/>';
+  const eyes=mood==='sad'?'<path d="M34 46 l10 3 M66 46 l-10 3" stroke="#2a1d1d" stroke-width="3"/><circle cx="40" cy="52" r="3"/><circle cx="60" cy="52" r="3"/>':'<path d="M32 44 l12 4 M68 44 l-12 4" stroke="#2a1d1d" stroke-width="3"/><path d="M35 52 q5 -4 10 0 M55 52 q5 -4 10 0" stroke="#2a1d1d" stroke-width="3" fill="none"/>';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M18 40 L24 12 L36 30 L46 6 L56 28 L70 8 L74 32 L88 20 L82 46 Z" fill="#3a2f5c"/><circle cx="50" cy="56" r="30" fill="#ffd9b8" stroke="#2a1d1d" stroke-width="2.5"/><path d="M20 44 Q50 22 80 44 L80 36 Q50 14 20 36 Z" fill="#3a2f5c"/>${eyes}${face}<rect x="22" y="82" width="56" height="16" rx="6" fill="#d23f3f"/></svg>`;}
+const TAUNT={
+ 1:['おしい！解説を読めば次はいけるはず','ドンマイ！ここで覚えればテストで取れるぞ','まちがえた問題は、伸びしろだ！'],
+ 2:['はい残念〜！この問題はオレがいただき','それ、引っかけだぜ？ｗ','まだまだだな！リベンジしてこい','おっと、ここはオレの得意分野だぜ'],
+ 3:['え、それまちがえる？ｗｗｗ','はーい、ザンネ〜ン！この1問はオレのもの〜','今のがテストなら、赤ペンでバツだったぜ？ｗ','その答え、オレなら3秒で直せるけどな〜？','悔しい？悔しいよなぁ？だったら次で取り返してみろよ！','おいおい、本気出してくれよ〜ｗ 張り合いがないぜ']};
+const TAUNT_S={math:['計算ミス、いただきました〜ｗ','符号ひとつで答えは別物だぜ？ｗ'],eng:['英語の先生が泣いてるぞ〜ｗ','つづりと形、もう一回見とけよ〜'],jpn:['国語は日本語だぞ？ｗ','言葉の使い分け、まだまだだな〜'],e_s3:['s をつけ忘れたな？見てたぜｗ'],m_pow:['−3² と (−3)²、ちがうんだよなぁ〜ｗ']};
+function tauntFor(q,ctx){const L=S.taunt;if(!L)return null;
+  if(ctx.again)return L>=3?'またそれ！？前もまちがえたやつだぜｗｗ この問題、まだオレのものだ！':L===2?'この問題、まだオレのものだ！':'前にもまちがえた問題だね。解説をじっくり読もう';
+  if(ctx.stop>=3)return L>=3?`${ctx.stop}れんぞくストップ〜！ザンネ〜ンｗ`:L===2?`${ctx.stop}れんぞくストップ！`:`${ctx.stop}れんぞくはすごかった！また積み上げよう`;
+  if(ctx.miss>=2)return L>=3?`${ctx.miss}れんぱい〜！そろそろ本気出してよ〜ｗ`:L===2?`${ctx.miss}れんぱいだな！`:'あわてずに、1問ずつ確かめよう';
+  let pool=TAUNT[L].slice();if(L>=2){pool=pool.concat(TAUNT_S[q.subj]||[]);if(TAUNT_S[q.unit])pool=pool.concat(TAUNT_S[q.unit],TAUNT_S[q.unit]);}
+  return pick(pool);}
+const RANKW=[[10,'FEVER!!'],[7,'AMAZING!'],[5,'EXCELLENT!'],[3,'GREAT!'],[1,'GOOD!']];
+function banner(t,cls){if(RM())return;const b=document.createElement('div');b.className='banner '+(cls||'');b.textContent=t;document.body.appendChild(b);setTimeout(()=>b.remove(),900);}
+function flash(c){if(RM())return;const f=document.createElement('div');f.className='flash';f.style.background=c;document.body.appendChild(f);setTimeout(()=>f.remove(),450);}
+function shakeScreen(){if(RM())return;const w=$('.wrap');w.classList.remove('shake-x');void w.offsetWidth;w.classList.add('shake-x');}
+function answer(v){
+  const Q=quiz;if(Q.answered)return;Q.answered=true;const q=Q.qs[Q.i];const ok=isRight(q,v);
+  rec(q.unit,ok);
+  {const ql=S.qlog||(S.qlog={}),d0=today();(ql[d0]||(ql[d0]=[])).push([q.unit,ok?1:0,String(v==null?'':v).slice(0,40),Math.round((Date.now()-Q.t)/1000),(Q.mode||'')+(q.review?':retry':''),q.aid||'']);Object.keys(ql).sort().slice(0,-14).forEach(k=>delete ql[k]);} // 1問ごとの記録（翌日の問題づくり用）
+  {const dt=Math.min(180,Math.round((Date.now()-Q.t)/1000));const dd=S.days[today()];const b4=dd.sec||0;dd.sec=b4+dt;if(b4<GOAL_MIN*60&&dd.sec>=GOAL_MIN*60){giveCoins(10,'目標時間達成');Q.goal=true;}}
+  let gain=0,coin=0,lucky=false,rival=null,mood='smug';
+  const lv0=level().l,wasWrong=!!S.wrong[q.id],prevCombo=Q.combo;
+  if(ok){Q.ok++;Q.combo++;const fever=Q.combo>=10;gain=(10+Math.min(10,(Q.combo-1)*2))*(fever?2:1);S.xp+=gain;Q.xp+=gain;
+    coin=Q.combo>=5?2:1;if(Math.random()<.08){coin+=5;lucky=true;}giveCoins(coin);Q.coins=(Q.coins||0)+coin;
+    S.totalOk++;S.subjOk[q.subj]++;S.maxCombo=Math.max(S.maxCombo,Q.combo);
+    const w=S.wrong[q.id];if(w){w.ok++;w.last=Date.now();if(w.ok>=2){delete S.wrong[q.id];S.overcome++;q._over=true;giveCoins(3,'克服');}}
+    if(S.taunt){if(q._over){rival='くっ、取り返されたー！次は負けねーからな！';mood='sad';}
+      else if(Q.miss>0){rival=pick(['ぐぬぬ…やるな！','ちっ、今のはまぐれだろ？','な、なかなかやるじゃねーか…']);mood='sad';}
+      else if(Q.combo===5||Q.combo===10){rival=Q.combo===10?'な、なんだその連続正解は…！？フィーバーだと！？':'5れんぞく…ちょ、ちょっと待て！';mood='sad';}}
+    Q.miss=0;}
+  else{Q.combo=0;Q.rv=(Q.rv||0)+1;Q.miss=(Q.miss||0)+1;Q.wrongs.push(q);const w=S.wrong[q.id];const clean=Object.assign({},q);delete clean.review;delete clean._over;delete clean.aid;
+    S.wrong[q.id]={q:clean,ok:0,miss:(w?w.miss:0)+1,last:Date.now(),date:today(),given:String(v).slice(0,40)};
+    const ks=Object.keys(S.wrong);if(ks.length>200){ks.sort((a,b)=>S.wrong[a].last-S.wrong[b].last).slice(0,ks.length-200).forEach(k=>delete S.wrong[k]);}
+    rival=tauntFor(q,{again:wasWrong||q.review,stop:prevCombo,miss:Q.miss});}
+  if(Q.part!=null){const P=S.daily.parts[Q.part];P.pos=Q.i+1;P.ok=Q.ok;}
+  save();
+  if(q.kind==='choice'){document.querySelectorAll('.choice').forEach(b=>{const c=q.choices[+b.dataset.choice];b.disabled=true;if(c===q.ans)b.classList.add('right');else if(c===v)b.classList.add('wrong');});}
+  else{$('#ans').disabled=true;document.querySelector('#ansform button').disabled=true;}
+  $('#combo').textContent=Q.combo>=2?Q.combo+'コンボ！':'';
+  const vs=$('#vs');if(vs)vs.innerHTML=vsHTML();
+  const qp=$('.quiz');if(qp)qp.classList.toggle('fever',Q.combo>=5);
+  const fb=$('#fb');
+  fb.innerHTML=`<div class="fb ${ok?'ok':'ng'} pop"><div class="row" style="justify-content:space-between"><span class="mark">${ok?(RANKW.find(r=>Q.combo>=r[0])[1]):'MISS…'}</span>${ok?`<span class="combo">+${gain} XP${Q.combo>=10?'（FEVER 2倍）':''}</span>`:''}</div>
+   ${lucky?'<div class="chip ok" style="background:var(--gold);color:#2a1d00">ラッキー！ +5コイン</div>':''}
+   ${rival?`<div class="rival ${ok?'lose':''}">${rivalSVG(mood)}<div class="bubble"><b>${RIVAL}</b>　${esc(rival)}</div></div>`:''}
+   ${ok?'':`<div>正しい答え：<b>${esc(q.ans)}</b>${q.kind==='input'?`　<span class="small muted">（きみの答え：${esc(v)}）</span>`:''}</div>`}
+   ${q._over?'<div class="chip ok">2回連続正解！この問題を克服しました</div>':''}
+   <div class="exp small">${esc(q.exp)}</div>
+   <div><button class="btn" id="next">${Q.i+1<Q.qs.length?'次へ':'結果を見る'}（Enter）</button></div></div>`;
+  $('#next').onclick=next;setTimeout(()=>$('#next').focus(),30);renderTop();
+  const fbx=fb.querySelector('.fb');
+  try{fbx.scrollIntoView({block:'nearest',behavior:RM()?'auto':'smooth'});}catch(e){}
+  if(ok){sfx('ok',Q.combo);floatText(fbx,'+'+gain+' XP  +'+coin+'コイン');sparkle(fbx,Q.combo>=5?30:14);
+    const rk=RANKW.find(r=>Q.combo>=r[0]);banner(Q.combo>=2?`${Q.combo} COMBO ${rk[1]}`:rk[1],Q.combo>=5?'fev':'');flash(Q.combo>=5?'rgba(255,211,77,.35)':'rgba(79,208,138,.25)');
+    if(lucky)setTimeout(()=>{sfx('coin');banner('LUCKY! +5','fev');},350);
+    if(Q.combo===10)confetti();}
+  else{sfx('ng');if(S.taunt>=2){shakeScreen();flash('rgba(210,63,63,.35)');banner('MISS','miss');}if(S.taunt>=3&&!RM())setTimeout(()=>sfx('laugh'),250);}
+  const lv1=level().l;if(lv1>lv0){giveCoins(10*(lv1-lv0),'レベルアップ');save();setTimeout(()=>showLevelUp(lv1),500);}
+  if(Q.goal){Q.goal=false;confetti();sfx('SR');toast(`きょうの目標 ${GOAL_MIN}分 達成！ +10コイン`);pendingTk=[];}
+  flushTickets();}
+function vsHTML(){const Q=quiz;return `<span class="vs"><span>きみ <b class="num">${Q.ok}</b></span><span class="muted">-</span><span><b class="num">${Q.rv||0}</b> ${RIVAL}</span></span>`;}
+function next(){quiz.t=Date.now();quiz.i++;renderQuiz();window.scrollTo(0,0);}
+function renderResult(){
+  const Q=quiz,n=Q.qs.length;let bonus=0,extra='';
+  const lvA=level().l;
+  if(Q.mode==='daily'&&Q.part!=null&&S.daily&&S.daily.parts){const D=S.daily,P=D.parts[Q.part];
+    if(!P.done){P.done=true;P.score=Q.ok;S.xp+=10;Q.xp+=10;giveCoins(5,SUBJ[P.subj].name+'クリア');extra=`${SUBJ[P.subj].name}パート完了 +10 XP・+5コイン！`;
+      if(D.parts.every(x=>x.done)&&!D.done){D.done=true;D.score=D.parts.reduce((a,x)=>a+x.score,0);const T=D.parts.reduce((a,x)=>a+x.qs.length,0);bonus=30;S.xp+=bonus;Q.xp+=bonus;
+        S.days[today()]=S.days[today()]||{n:0,ok:0};S.days[today()].daily=true;if(D.score===T)S.perfect++;giveCoins(10,'メニュー全部クリア');extra+=' 3教科ぜんぶ完了！ボーナス +30 XP・+10コイン、スタンプをゲット。';Q.allDone=true;}
+      else extra+=` のこり：${D.parts.filter(x=>!x.done).map(x=>SUBJ[x.subj].name).join('・')}`;}}
+  const nb=checkBadges();if(nb.length)giveCoins(20*nb.length,'バッジ');{const lvB=level().l;if(lvB>lvA){giveCoins(10*(lvB-lvA),'レベルアップ');setTimeout(()=>showLevelUp(lvB),600);}}save();renderTop();flushTickets();if((Q.ok===n||Q.allDone)&&!Q.cf){Q.cf=true;confetti();sfx('SR');}
+  if(!Q.sent){Q.sent=true;sendReport(Q);}
+  const rv=Q.rv||0,rc=!S.taunt?'':Q.ok===n?'ば、ばかな…全問正解だと…！？今日はお前の完勝だ…':Q.ok>rv*3?'くっ…今日はお前の勝ちだ。でも明日はそうはいかねーぞ！':Q.ok>rv?'まあまあだな。でも取られた問題はオレがもらっとくぜｗ 復習でリベンジしてこい！':(S.taunt>=3?'オレの圧勝〜ｗｗ 明日もボコボコにしてやるぜ！悔しかったら復習してこい！':'今日はオレの勝ちだな！復習してリベンジしてこい！');
+  const msg=Q.ok===n?'パーフェクト！すばらしい！':Q.ok/n>=.8?'よくできました！':Q.ok/n>=.5?'いい調子。まちがえたところを復習しよう':'まちがえた問題は「復習」で何度でもやり直せるよ';
+  $('#view').innerHTML=`<section class="panel"><p class="muted">${esc(Q.title)}</p>
+   <div class="row" style="align-items:baseline"><span class="score num">${Q.ok}<span style="font-size:1.4rem"> / ${n}</span></span><span class="combo">+${Q.xp} XP</span><span class="combo" style="color:var(--gold)">+${(Q.coins||0)+(Q.mode==='daily'&&extra?5:0)+(bonus?10:0)} コイン</span></div>
+   <h2>${msg}</h2>${extra?`<p>${extra}</p>`:''}
+   ${rc?`<div class="rival ${Q.ok>rv?'lose':''}">${rivalSVG(Q.ok>rv?'sad':'smug')}<div class="bubble"><b>${RIVAL}</b>　きみ ${Q.ok} - ${rv} ${RIVAL}。${esc(rc)}</div></div>`:''}
+   ${nb.length?`<div class="note pop"><b>新しいバッジ！</b> ${nb.map(esc).join('、')}</div>`:''}
+   ${Q.wrongs.length?`<h3>まちがえた問題</h3><div class="wl">${Q.wrongs.map(q=>`<div class="wi"><span class="chip ${q.subj}">${SUBJ[q.subj].name}</span><div class="q">${rich(q.q)}<div class="small">答え：<b>${esc(q.ans)}</b></div></div><span></span></div>`).join('')}</div>`:''}
+   <div class="row">${Q.wrongs.length?`<button class="btn" data-act="retry-wrong">まちがえた問題をもう一度</button>`:''}${S.coins>=COST?`<button class="btn" data-act="to-gacha">ガチャへ（${S.coins}コイン）</button>`:''}<button class="btn ghost" data-act="report">おうちの人に報告</button><button class="btn ghost" data-act="home">ホームへ</button></div><div id="report"></div></section>`;
+  quiz.done=true;}
+
+/* ====== 操作 ====== */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-act],[data-subj],[data-unit],[data-choice],[data-item]');if(!t)return;
+  if(t.dataset.item){const it=IT[t.dataset.item];showOv(`<div class="box reveal"><span class="rar ${it[2]}">${it[2]}</span>${itemSVG(it)}<h2>${esc(it[1])}</h2><p class="fact">${esc(it[5])}</p><p class="small">持っている数：${S.owned[it[0]]}</p><button class="btn" data-act="close-ov">とじる</button></div>`);return;}
+  if(t.dataset.tab){go(t.dataset.tab);return;}
+  if(t.dataset.subj){practiceSubj=t.dataset.subj;render();return;}
+  if(t.dataset.unit){const uid=t.dataset.unit,qs=[],seen=new Set();for(let i=0;i<60&&qs.length<10;i++){const o=makeQ(uid);if(!seen.has(o.id)){seen.add(o.id);qs.push(o);}}while(qs.length<10)qs.push(makeQ(uid));startQuiz(qs,`${SUBJ[U[uid].s].name}「${U[uid].name}」の練習`,'practice');return;}
+  if(t.dataset.choice!=null){if(quiz&&!quiz.answered)answer(quiz.qs[quiz.i].choices[+t.dataset.choice]);return;}
+  const a=t.dataset.act;
+  if(a==='part'){const k=+t.dataset.k,P=S.daily.parts[k];startQuiz(P.qs.map(q=>Object.assign({},q)),`きょうのメニュー（${SUBJ[P.subj].name}）`,'daily',k);}
+  else if(a==='redo-part'){const P=S.daily.parts[+t.dataset.k];startQuiz(shuffle(P.qs.map(q=>Object.assign({},q))),`${SUBJ[P.subj].name}メニューをもう一回`,'practice');}
+  else if(a==='review'){const ws=Object.values(S.wrong).sort((x,y)=>x.last-y.last).slice(0,10);startQuiz(shuffle(ws.map(w=>Object.assign({},w.q,{review:true}))),'まちがえた問題の復習','review');}
+  else if(a==='weak'){const weak=UNITS.map(u=>({u,a:unitAcc(u.id)})).filter(x=>x.a.n>=3&&x.a.r<.7).sort((p,q)=>p.a.r-q.a.r).slice(0,3);const qs=[];const seen=new Set();let g=0;while(qs.length<10&&g++<100){const o=makeQ(weak[g%weak.length].u.id);if(!seen.has(o.id)){seen.add(o.id);qs.push(o);}}startQuiz(qs,'苦手な単元の練習','practice');}
+  else if(a==='retry-wrong'){const w=quiz.wrongs.map(q=>Object.assign({},q,{review:true}));startQuiz(w,'まちがえた問題をもう一度','review');}
+  else if(a==='report'){showReport();}
+  else if(a==='pull'){doPull(1);}
+  else if(a==='pull10'){doPull(10);}
+  else if(a==='close-ov'){if(!pulling){closeOv();if(quiz)renderTop();else render();}}
+  else if(a==='to-gacha'){go('gacha');}
+  else if(a==='quit'){if(quiz&&quiz.part!=null)toast('ここまで保存しました。つづきから再開できます');quiz=null;render();}
+  else if(a==='home'){go('home');}
+});
+document.addEventListener('keydown',e=>{
+  if(!$('#ov').hidden){if(e.key==='Escape'&&!pulling){closeOv();if(quiz)renderTop();else render();}return;}
+  if(!quiz||quiz.done)return;const q=quiz.qs[quiz.i];if(!q)return;
+  if(!quiz.answered&&q.kind==='choice'&&/^[1-4]$/.test(e.key)){const c=q.choices[+e.key-1];if(c!=null)answer(c);}
+  else if(quiz.answered&&e.key==='Enter'&&document.activeElement&&document.activeElement.id!=='next'){e.preventDefault();next();}
+});
+load();
+loginBonus();
+if(!S.cur||!U[S.cur.math])S.cur=Object.assign({},DEFAULT_CUR);
+render();
+setTimeout(flushTickets,400);
+</script>
+
+</body>
+</html>
