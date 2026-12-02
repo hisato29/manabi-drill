@@ -3,7 +3,7 @@
    - ガチャの景品は「そうび」（武器／防具＝たて・あたま・からだ／アクセサリー）。小4・中1で同じリスト
    - 主人公のレベルは「正解した問題の数」(S.totalOk) で上がる。勉強するほど強くなる
    - そうびをつけると、こうげき・まもり・HP が上がる。同じそうびが重なると「強化」(+1〜+5)
-   - ボスは10体。1日3回まで挑戦。勝つとコイン、ごくまれにスクリーンタイム延長券（1日1枚まで）
+   - ボスは10体。1日3回まで挑戦。コマンド（こうげき・ためる・ぼうぎょ・かいふく）をえらぶターン制。勝つとコイン、ごくまれにスクリーンタイム延長券（1日1枚まで）
    - データは保存データの S.gear（持っている数）・S.equip（つけているそうび）・S.boss（ボス戦の記録）
      → cloud.js でそのままクラウド同期される
    使い方（各アプリ側）:
@@ -14,13 +14,14 @@
      Gear.svg(g, size)            そうびの絵
      Gear.section(S)              主人公・ボス・そうび一覧（ガチャ画面に置く）
      Gear.reportLine(S)           おうちの人向けの1行
+   ※ URはガチャでは出ない。延長券1枚と交換で「つけているそうびの1つ上のレア度」がもらえる（Gear.exchange）
    ※ そうびの id は「部位の頭文字＋番号＋属性」。リストの並びを変えると id が変わるので、追加は各部位の末尾へ
    ========================================================= */
 (function(){
   'use strict';
-  const RARS = ['N','R','SR','SSR'];
-  const RCOL = {N:'#5b8fc7', R:'#3fa86a', SR:'#d9a21b', SSR:'#c04fd6'};
-  const BACK = {N:2, R:4, SR:8, SSR:20};          // だぶりのコイン返し（ガチャのルールと同じ）
+  const RARS = ['N','R','SR','SSR','UR'];   // UR はガチャでは出ない。延長券との交換だけで手に入る
+  const RCOL = {N:'#5b8fc7', R:'#3fa86a', SR:'#d9a21b', SSR:'#c04fd6', UR:'#ff3d5a'};
+  const BACK = {N:2, R:4, SR:8, SSR:20, UR:40};          // だぶりのコイン返し（ガチャのルールと同じ）
   const SLOTS = [
     {k:'w', name:'武器',   stat:'こうげき'},
     {k:'s', name:'たて',   stat:'まもり'},
@@ -36,7 +37,7 @@
     {k:'g', pre:'ゲイル・',   name:'かぜ',     c:'#3fe08a', l:'#c8ffe0', d:'#0a5a32'},
   ];
   const EK = Object.fromEntries(ELEM.map(e=>[e.k,e]));
-  // [部位, レア度, 名前, 絵の形, つよさ, せつめい]  ※各部位 N9・R6・SR3・SSR2 × 属性4 ＝ 80種、5部位で400種
+  // [部位, レア度, 名前, 絵の形, つよさ, せつめい]  ※各部位 N9・R6・SR3・SSR2・UR1 × 属性4 ＝ 84種、5部位で420種（URは延長券との交換だけ）
   const BASE = `w|N|ブロンズソード|sword|5|青銅をきたえた片手剣。旅立ちの一本。
 w|N|アイアンダガー|dagger|6|すばやく連続で切りつけられる短剣。
 w|N|ハンドアックス|axe|6|片手でふるえる小型のおの。
@@ -57,6 +58,7 @@ w|SR|ツキカゲ|katana|38|月の光を宿す刀。抜くと刃が青白く光�
 w|SR|アークメイジロッド|staff|36|大魔導士だけが使いこなせる杖。
 w|SSR|アストラルブレード|great|58|星の力を刃に宿した、伝説の大剣。
 w|SSR|セイクリッドセイバー|sword|62|学びを重ねた者にだけ応える、聖なる剣。
+w|UR|オリジンブレード|great|96|世界がはじまったときの光から生まれたという剣。
 s|N|ウッドシールド|round|4|木の板を鉄でふちどった盾。
 s|N|レザーシールド|round|5|なめし革をはった軽い盾。
 s|N|バックラー|round|6|小さく動かしやすい、受け流し用の盾。
@@ -77,6 +79,7 @@ s|SR|ガーディアンシールド|tower|36|守護者の名をもつ、城門�
 s|SR|オーロラシールド|mirror|35|オーロラのように光がゆらめく盾。
 s|SSR|セイクリッドシールド|tower|56|聖なる光で、あらゆる攻撃をはばむ。
 s|SSR|フェニックスシールド|kite|60|不死鳥の羽をかたどった、伝説の盾。
+s|UR|オリジンウォール|tower|92|どんな大技もはね返す、はじまりの光の大盾。
 h|N|レザーフード|hood|4|旅人が使う、革のフード。
 h|N|バンダナ|bandana|4|額にきつくしめて、気合いを入れる。
 h|N|ハチガネ|band|5|額を守る鉄板つきのはちまき。
@@ -97,6 +100,7 @@ h|SR|セージクラウン|crown|35|賢者にさずけられる冠。知恵が�
 h|SR|ヴァルキリーヘルム|knight|34|翼のかざりがついた、戦乙女のかぶと。
 h|SSR|キングスクラウン|crown|55|王者だけがかぶることを許された冠。
 h|SSR|セイクリッドヘルム|knight|58|聖なる光をまとう、伝説のかぶと。
+h|UR|オリジンクラウン|crown|90|すべての知恵を見通すといわれる、はじまりの冠。
 b|N|トラベラーベスト|tunic|4|動きやすい旅人の服。
 b|N|レザーアーマー|armor|5|革を重ねた軽いよろい。
 b|N|クロスアーマー|tunic|4|布を何層にもぬい合わせた服。
@@ -117,6 +121,7 @@ b|SR|アークメイジローブ|robe|33|大魔導士のローブ。星の刺し
 b|SR|シャドウコート|coat|36|影の力を宿す、漆黒のコート。
 b|SSR|セイクリッドアーマー|plate|57|聖なる光に守られた、伝説のよろい。
 b|SSR|スターダストクローク|cape|55|星くずを織りこんだマント。夜空のようにまたたく。
+b|UR|オリジンアーマー|plate|94|はじまりの光をよろいにした、究極の守り。
 a|N|アミュレット|amulet|4|身を守る力が宿るお守り。
 a|N|アイアンリング|ring|4|鉄のシンプルな指輪。
 a|N|ストーンペンダント|pendant|4|魔力をおびた石のペンダント。
@@ -136,7 +141,8 @@ a|SR|ドラゴンファング|fang|33|竜のきばのお守り。勇気がわい
 a|SR|ギャラクシーペンダント|pendant|34|中に小さな銀河がうずまいている。
 a|SR|エンジェルウィング|wing|35|せなかにつけると、体が羽のように軽くなる。
 a|SSR|セージオーブ|orb|56|学んだすべてが光となって集まった宝珠。
-a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられる紋章。`.split('\n').map(l=>{ const [s,r,name,type,pw,desc]=l.split('|'); return {s,r,name,type,pw:+pw,desc}; });
+a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられる紋章。
+a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶になったもの。`.split('\n').map(l=>{ const [s,r,name,type,pw,desc]=l.split('|'); return {s,r,name,type,pw:+pw,desc}; });
 
   const LIST = [], BY = {};
   { const idx = {}; BASE.forEach(b=>{ idx[b.s]=(idx[b.s]||0)+1; const n=String(idx[b.s]).padStart(2,'0');
@@ -144,23 +150,21 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
         LIST.push(g); BY[g.id]=g; }); }); }
 
   /* ---------- ボス ---------- */
-  // hp・atk・def は「小4のペース（1日20問正解）で、1体目は1〜2週間・5体目は3〜4か月・10体目は1年半くらい、勉強とそうびを整えてやっと勝てる」くらいに調整（かなりむずかしめ）。中1は pace:2（1日40問で小4の1日20問と同じペース）。tk はたおしたときに出る延長券のレア度
+  // hp・atk・def は「小4のペース（1日20問正解）で、1体目は1〜2週間・5体目は3〜4か月・10体目は1年半くらい、勉強とそうびを整えてやっと勝てる」くらいに調整（かなりむずかしめ）。中1は pace:2（1日40問で小4の1日20問と同じペース）。tk はたおしたときに出る延長券のレア度。コマンド選択式にしたとき（2026-12-02）HP1.45倍・こうげき1.3倍にした：うまく駆け引きすれば前と同じくらい、こうげき連打だとレベルが3割ほど多く必要
   const BOSSES = [
-    {id:'b1', name:'ダークウーズ',       kind:'ooze',    hp:270, atk:78, def:54,   c:'#2f8a7a', eye:'#ffe03a', wk:'f', rs:'i', tk:'N',  says:'グジュル…おまえの集中力、とかしてやる…'},
-    {id:'b2', name:'ゴブリンウォーリア', kind:'goblin',  hp:360, atk:100, def:72,  c:'#5a7a3a', eye:'#ffb020', wk:'g', rs:'f', tk:'N',  says:'見直し？ そんなもの、いらねえよ！'},
-    {id:'b3', name:'ファントム',         kind:'ghost',   hp:590, atk:156, def:116, c:'#5a5ab8', eye:'#7ae0ff', wk:'f', rs:'g', tk:'N',  says:'忘れろ…覚えたことを、すべて…'},
-    {id:'b4', name:'ガーゴイル',         kind:'gargoyle',hp:910, atk:240, def:180, c:'#5c5e6e', eye:'#ff4a3a', wk:'t', rs:'g', tk:'R',  says:'遊んでいれば、時間などすぐに過ぎる。'},
-    {id:'b5', name:'アイアンゴーレム',   kind:'golem',   hp:1050, atk:276, def:210, c:'#6a6258', eye:'#3ad8ff', wk:'t', rs:'f', tk:'R',  says:'アシタデイイ…アシタデ…'},
-    {id:'b6', name:'ワイバーン',         kind:'dragon',  hp:1230, atk:322, def:248, c:'#2f6a4a', eye:'#ffd23a', wk:'i', rs:'f', tk:'R',  says:'宿題の山に、うもれるがいい！'},
-    {id:'b7', name:'キマイラ',           kind:'chimera', hp:1530,atk:388, def:304, c:'#8a5a2a', eye:'#ff5a2a', wk:'g', rs:'t', tk:'SR', says:'ひっかけ問題、見ぬけるかな？'},
-    {id:'b8', name:'デスナイト',         kind:'knight',  hp:1810,atk:458, def:360, c:'#3a3a6a', eye:'#b06aff', wk:'f', rs:'i', tk:'SR', says:'おまえのやる気、この剣で断ち切る。'},
-    {id:'b9', name:'ヘルドラゴン',       kind:'hell',    hp:2040,atk:516, def:406, c:'#7a1a24', eye:'#ff7a1a', wk:'i', rs:'f', tk:'SR', says:'制限時間は、あと1分だ…！'},
-    {id:'b10',name:'魔王ゼノヴァ',       kind:'lord',    hp:2420,atk:608, def:480, c:'#3a1a5a', eye:'#ff2a6a', wk:'t', rs:'i', tk:'SSR',says:'すべての学びを、闇にしずめてやろう。'},
+    {id:'b1', name:'ダークウーズ',       kind:'ooze',    hp:390, atk:101, def:54,   c:'#2f8a7a', eye:'#ffe03a', wk:'f', rs:'i', tk:'N',  says:'グジュル…おまえの集中力、とかしてやる…'},
+    {id:'b2', name:'ゴブリンウォーリア', kind:'goblin',  hp:520, atk:130, def:72,  c:'#5a7a3a', eye:'#ffb020', wk:'g', rs:'f', tk:'N',  says:'見直し？ そんなもの、いらねえよ！'},
+    {id:'b3', name:'ファントム',         kind:'ghost',   hp:860, atk:203, def:116, c:'#5a5ab8', eye:'#7ae0ff', wk:'f', rs:'g', tk:'N',  says:'忘れろ…覚えたことを、すべて…'},
+    {id:'b4', name:'ガーゴイル',         kind:'gargoyle',hp:1320, atk:312, def:180, c:'#5c5e6e', eye:'#ff4a3a', wk:'t', rs:'g', tk:'R',  says:'遊んでいれば、時間などすぐに過ぎる。'},
+    {id:'b5', name:'アイアンゴーレム',   kind:'golem',   hp:1520, atk:359, def:210, c:'#6a6258', eye:'#3ad8ff', wk:'t', rs:'f', tk:'R',  says:'アシタデイイ…アシタデ…'},
+    {id:'b6', name:'ワイバーン',         kind:'dragon',  hp:1780, atk:419, def:248, c:'#2f6a4a', eye:'#ffd23a', wk:'i', rs:'f', tk:'R',  says:'宿題の山に、うもれるがいい！'},
+    {id:'b7', name:'キマイラ',           kind:'chimera', hp:2220, atk:504, def:304, c:'#8a5a2a', eye:'#ff5a2a', wk:'g', rs:'t', tk:'SR', says:'ひっかけ問題、見ぬけるかな？'},
+    {id:'b8', name:'デスナイト',         kind:'knight',  hp:2620, atk:595, def:360, c:'#3a3a6a', eye:'#b06aff', wk:'f', rs:'i', tk:'SR', says:'おまえのやる気、この剣で断ち切る。'},
+    {id:'b9', name:'ヘルドラゴン',       kind:'hell',    hp:2960, atk:671, def:406, c:'#7a1a24', eye:'#ff7a1a', wk:'i', rs:'f', tk:'SR', says:'制限時間は、あと1分だ…！'},
+    {id:'b10',name:'魔王ゼノヴァ',       kind:'lord',    hp:3510, atk:790, def:480, c:'#3a1a5a', eye:'#ff2a6a', wk:'t', rs:'i', tk:'SSR',says:'すべての学びを、闇にしずめてやろう。'},
   ];
   const BOSS_TRIES = 3;        // 1日に挑戦できる回数
-  // 属性：武器の属性がボスの弱点（wk）なら与えるダメージ1.5倍、耐性（rs）なら0.5倍。
-  // HPは属性を入れたときに1.4倍にした（弱点をつけば前より少し楽、つかないと前よりむずかしい）
-  const WEAK = 1.5, RESIST = 0.5;
+  // 属性：武器の属性がボスの弱点（wk）なら与えるダメージ1.5倍、耐性（rs）なら0.5倍（WEAK・RESIST はボス戦のところ）
   const BOSS_TK_PCT = 5;       // 勝ったときに延長券が出る確率（%）。1日1枚まで
 
   let app = {get:()=>({}), save:()=>{}, toast:()=>{}, render:()=>{}, coins:()=>{}};
@@ -305,7 +309,7 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
   function iconG(g, u){ return (ICON[g.type] || ICON.round)(u); }
   function svg(g, size){
     const u = 'gi' + (++UID), e = EK[g.e];
-    const sp = g.r==='SSR' ? `<path d="M86 4 l2.5 7 l7 2.5 l-7 2.5 l-2.5 7 l-2.5 -7 l-7 -2.5 l7 -2.5z M10 74 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z" fill="#fff" opacity=".95"/>`
+    const sp = g.r==='SSR' || g.r==='UR' ? `<path d="M86 4 l2.5 7 l7 2.5 l-7 2.5 l-2.5 7 l-2.5 -7 l-7 -2.5 l7 -2.5z M10 74 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z" fill="#fff" opacity=".95"/>`
            : g.r==='SR' ? `<path d="M86 4 l2.5 7 l7 2.5 l-7 2.5 l-2.5 7 l-2.5 -7 l-7 -2.5 l7 -2.5z" fill="#fff" opacity=".9"/>` : '';
     return `<svg class="gr-ico" width="${size||64}" height="${size||64}" style="width:${size||64}px;height:${size||64}px;flex:none;overflow:visible" viewBox="0 0 100 100" aria-hidden="true">${defs(u,e)}${iconG(g,u)}${sp}</svg>`;
   }
@@ -400,25 +404,69 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
     return `<svg width="${size||160}" height="${size||160}" viewBox="0 0 200 200" aria-hidden="true" ${hurt?'style="filter:grayscale(1) brightness(.55);opacity:.8"':''}>${df}${g}</svg>`;
   }
 
-  /* ---------- ボス戦 ---------- */
+  /* ---------- ボス戦（コマンドをえらぶターン制） ----------
+     毎ターン、ボスが「次に何をするか」を見せる（6体目からはときどき ？？？ でかくす）。それを読んで4つのコマンドから選ぶ。
+       こうげき：ふつうにダメージ。ためた力があれば2.5倍
+       ためる　：このターンはこうげきしないが、次のこうげきが2.5倍
+       ぼうぎょ：このターン受けるダメージが1/4
+       かいふく：HPを35%回復（1回の戦いで2回まで）
+     ボスの行動：こうげき／力をためる（次のターンに大技＝2.4倍）／身を守る（受けるダメージ0.3倍）
+     → 大技にはぼうぎょ、ボスが守るときやためているときに自分もためる、のが「駆け引き」。こうげき連打だと勝ちにくい */
+  const WEAK = 1.5, RESIST = 0.5;
+  const CHARGE = 2.5, SMASH = 2.4, GUARD_CUT = 0.25, BOSS_GUARD = 0.3, HEALS = 2, HEAL_PCT = 0.35, MAX_TURNS = 40;
+  const HIDE_FROM = 5, HIDE_PCT = 0.25;     // 6体目から、25%のターンで次の行動がかくれる
   const elemMul = (h, bo) => h.ae && h.ae===bo.wk ? WEAK : h.ae && h.ae===bo.rs ? RESIST : 1;
-  function sim(h, bo, rnd){
-    rnd = rnd || Math.random;
-    const em = elemMul(h, bo);
-    let hh = h.hp, bh = bo.hp; const log = [];
-    for (let t=0; t<30; t++){
-      const crit = rnd() < .1;
-      let dmg = Math.max(1, Math.round((h.atk - bo.def*0.5) * (0.85 + rnd()*0.3) * (crit?1.6:1) * em));
-      bh = Math.max(0, bh - dmg); log.push({who:'h', dmg, crit, em, hh, bh});
-      if (!bh) return {win:true, log};
-      const bc = rnd() < .08;
-      const bd = Math.max(1, Math.round((bo.atk - h.def*0.5) * (0.85 + rnd()*0.3) * (bc?1.6:1)));
-      hh = Math.max(0, hh - bd); log.push({who:'b', dmg:bd, crit:bc, hh, bh});
-      if (!hh) return {win:false, log};
-    }
-    return {win:false, log, timeout:true};
+  const bIdx = bo => BOSSES.indexOf(bo);
+  function nextIntent(B, bo, rnd){
+    if (B.intent === 'charge'){ B.intent = 'smash'; B.hide = false; return; }
+    const r = rnd(); B.intent = r < .5 ? 'atk' : r < .75 ? 'charge' : 'guard';
+    B.hide = bIdx(bo) >= HIDE_FROM && rnd() < HIDE_PCT;
   }
-  function winRate(h, bo){ let w=0; let a=12345; const r=()=>{ a=(a*1103515245+12345)&0x7fffffff; return a/0x7fffffff; }; for (let i=0;i<200;i++) if (sim(h,bo,r).win) w++; return w/200; }
+  function newBattle(h, bo, rnd){ const B = {hh:h.hp, bh:bo.hp, t:0, ch:false, heals:HEALS, intent:null, hide:false, over:false, win:false}; nextIntent(B, bo, rnd); return B; }
+  function turn(B, h, bo, cmd, rnd){
+    const ev = [];
+    if (cmd==='heal' && (B.heals<=0 || B.hh>=h.hp)) cmd = 'atk';
+    if (cmd==='atk'){
+      const crit = rnd() < .1, g = B.intent==='guard', big = B.ch;
+      const d = Math.max(1, Math.round((h.atk - bo.def*0.5) * (0.85 + rnd()*0.3) * (crit?1.6:1) * elemMul(h,bo) * (big?CHARGE:1) * (g?BOSS_GUARD:1)));
+      B.ch = false; B.bh = Math.max(0, B.bh - d); ev.push({who:'h', k:'atk', dmg:d, crit, em:elemMul(h,bo), big, blocked:g});
+    } else if (cmd==='charge'){ ev.push({who:'h', k:'charge', already:B.ch}); B.ch = true; }
+    else if (cmd==='guard'){ ev.push({who:'h', k:'guard'}); }
+    else { const v = Math.min(h.hp - B.hh, Math.round(h.hp*HEAL_PCT)); B.hh += v; B.heals--; ev.push({who:'h', k:'heal', v}); }
+    ev[ev.length-1].hh = B.hh; ev[ev.length-1].bh = B.bh;
+    if (!B.bh){ B.over = B.win = true; return ev; }
+    const k = B.intent;
+    if (k==='atk' || k==='smash'){
+      const bc = rnd() < .08, gd = cmd==='guard';
+      const d = Math.max(1, Math.round((bo.atk - h.def*0.5) * (0.85 + rnd()*0.3) * (bc?1.6:1) * (k==='smash'?SMASH:1) * (gd?GUARD_CUT:1)));
+      B.hh = Math.max(0, B.hh - d); ev.push({who:'b', k, dmg:d, crit:bc, guarded:gd});
+    } else ev.push({who:'b', k});
+    ev[ev.length-1].hh = B.hh; ev[ev.length-1].bh = B.bh;
+    B.t++;
+    if (!B.hh){ B.over = true; return ev; }
+    if (B.t >= MAX_TURNS){ B.over = true; B.timeout = true; return ev; }
+    nextIntent(B, bo, rnd); return ev;
+  }
+  // 「うまく戦ったら」の作戦（勝てる見こみの計算用）
+  function smart(B, h, bo){
+    const hit = Math.max(1, bo.atk - h.def*0.5);
+    if (B.hide) return (B.heals && B.hh <= hit*1.3) ? 'heal' : 'atk';
+    if (B.intent==='smash') return 'guard';
+    if (B.intent==='charge' || B.intent==='guard'){
+      if (!B.ch) return 'charge';
+      if (B.intent==='charge') return 'atk';
+      return (B.heals && B.hh < h.hp*.6) ? 'heal' : 'atk';
+    }
+    return (B.heals && B.hh <= hit*1.3) ? 'heal' : 'atk';
+  }
+  const mash = () => 'atk';      // こうげきだけ連打
+  function sim(h, bo, rnd, pol){
+    rnd = rnd || Math.random; pol = pol || smart;
+    const B = newBattle(h, bo, rnd);
+    while (!B.over) turn(B, h, bo, pol(B, h, bo), rnd);
+    return {win:B.win, turns:B.t, timeout:!!B.timeout};
+  }
+  function winRate(h, bo, pol){ let w=0; let a=12345; const r=()=>{ a=(a*1103515245+12345)&0x7fffffff; return a/0x7fffffff; }; for (let i=0;i<200;i++) if (sim(h,bo,r,pol).win) w++; return w/200; }
   function unlocked(S, i){ return i===0 || !!S.boss.beat[BOSSES[i-1].id]; }
 
   function giveTicket(S, r){
@@ -429,63 +477,172 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
     S.tickets.push(t); return t;
   }
 
+  const INTENT = {
+    atk:   ['こうげきしてくる', 'ふつうのダメージ'],
+    charge:['力をためている！', '次のターンに大技が来る。自分もためるチャンス'],
+    guard: ['身を守っている', 'こうげきが効きにくい。ためるチャンス'],
+    smash: ['大技をはなつ！', 'ぼうぎょで受けるダメージを1/4に'],
+    hide:  ['？？？', '何をしてくるかわからない…'],
+  };
+  const CMDS = [
+    ['atk','こうげき','ためていれば2.5倍'],
+    ['charge','ためる','次のこうげきが2.5倍'],
+    ['guard','ぼうぎょ','受けるダメージ1/4'],
+    ['heal','かいふく','HPを35%回復'],
+  ];
   let battle = null;
   function fight(i){
     const S = st(app.get()), bo = BOSSES[i];
     if (!bo || !unlocked(S,i) || S.boss.tries >= BOSS_TRIES || battle) return;
-    const h = stats(S), res = sim(h, bo);
-    S.boss.tries++;
+    S.boss.tries++; app.save();          // 始めた時点で1回分。にげても回数はもどらない
+    const h = stats(S), B = newBattle(h, bo, Math.random);
+    showBattle(S, i, h, bo, B);
+  }
+  function finish(S, i, bo, B){
     let coins = 0, t = null, first = false;
-    if (res.win){
+    if (B.win){
       first = !S.boss.beat[bo.id];
       S.boss.beat[bo.id] = (S.boss.beat[bo.id]||0) + 1;
       coins = (i+1)*5 + (first ? (i+1)*30 : 0);
       S.coins = (S.coins||0) + coins;
       if (!S.boss.tk && Math.random()*100 < BOSS_TK_PCT){ t = giveTicket(S, bo.tk); if (t) S.boss.tk = 1; }
     }
-    S.boss.last = {id:bo.id, win:res.win, at:Date.now()};
+    S.boss.last = {id:bo.id, win:B.win, at:Date.now()};
     app.save();
-    showBattle(S, h, bo, res, {coins, t, first});
+    return {coins, t, first};
   }
-  function showBattle(S, h, bo, res, rw){
+  function evText(e, bo){
+    if (e.who==='h'){
+      if (e.k==='atk') return (e.big?'ためた力でこうげき！ ':'あなたのこうげき！ ') + (e.crit?'かいしんの一撃！ ':'') + (e.em>1?'こうかはばつぐんだ！ ':e.em<1?'こうかはいまひとつ… ':'') + (e.blocked?'守りにはばまれた… ':'') + e.dmg + 'ダメージ';
+      if (e.k==='charge') return e.already ? '力をためている…（もうたまっている）' : 'あなたは力をためた！ 次のこうげきは2.5倍';
+      if (e.k==='guard') return 'あなたは身を守っている';
+      return `あなたはかいふくした！ HP +${e.v}`;
+    }
+    if (e.k==='atk') return `${bo.name}のこうげき！ ` + (e.crit?'つうこんの一撃！ ':'') + (e.guarded?'ぼうぎょした！ ':'') + e.dmg + 'ダメージ';
+    if (e.k==='smash') return `${bo.name}の大技！！ ` + (e.guarded?'ぼうぎょでたえた！ ':'') + e.dmg + 'ダメージ';
+    if (e.k==='charge') return `${bo.name}は力をためている…！`;
+    return `${bo.name}は身を固めた`;
+  }
+  function showBattle(S, i, h, bo, B){
     const o = document.createElement('div'); o.id = 'gr-ov'; o.setAttribute('role','dialog'); o.setAttribute('aria-label','ボス戦');
-    o.innerHTML = `<div id="gr-bt"><div class="gr-arena"><div class="gr-side"><div class="gr-fig" id="gr-hf">${heroSVG(S,120)}</div><b>あなた Lv${h.lv}</b><div class="gr-hp"><i id="gr-hh" style="width:100%"></i></div><span class="gr-hpn" id="gr-hn">${h.hp}/${h.hp}</span></div>
+    const em = elemMul(h, bo);
+    o.innerHTML = `<div id="gr-bt"><div class="gr-arena"><div class="gr-side"><div class="gr-fig" id="gr-hf">${heroSVG(S,120)}</div><b>あなた Lv${h.lv}</b><div class="gr-hp"><i id="gr-hh" style="width:100%"></i></div><span class="gr-hpn" id="gr-hn">${h.hp}/${h.hp}</span><span class="gr-ch" id="gr-ch" hidden>ためた力 ×2.5</span></div>
       <div class="gr-vs">VS</div>
       <div class="gr-side"><div class="gr-fig" id="gr-bf">${bossSVG(bo,120)}</div><b>${esc(bo.name)}</b><div class="gr-hp boss"><i id="gr-bh" style="width:100%"></i></div><span class="gr-hpn" id="gr-bn">${bo.hp}/${bo.hp}</span></div></div>
-      <div class="gr-msg"><p class="gr-say">${esc(bo.name)}「${esc(bo.says)}」</p><div class="gr-log" id="gr-log" aria-live="polite"></div></div><div class="gr-end" id="gr-end"></div><button class="gr-skip" id="gr-skip">スキップ</button></div>`;
+      <div class="gr-intent" id="gr-int" aria-live="polite"></div>
+      <div class="gr-msg"><p class="gr-say">${esc(bo.name)}「${esc(bo.says)}」${em>1?'　<b class="gr-wk">弱点をついている！</b>':em<1?'　<b class="gr-rs">この武器は効きにくい…</b>':''}</p><div class="gr-log" id="gr-log" aria-live="polite"></div></div>
+      <div class="gr-cmds" id="gr-cmds">${CMDS.map(([k,n,d])=>`<button class="gr-cmd" data-cmd="${k}"><b>${n}</b><span id="gr-cd-${k}">${d}</span></button>`).join('')}</div>
+      <div class="gr-foot" id="gr-foot"><span class="gr-turn" id="gr-turn"></span><button class="gr-run" id="gr-run">にげる</button></div>
+      <div class="gr-end" id="gr-end"></div></div>`;
     document.body.appendChild(o);
     battle = {o};
     const $ = s => o.querySelector(s);
-    let k = 0, timer = null;
     const fast = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const step = () => {
-      const e = res.log[k++]; if (!e) return end();
-      $('#gr-hh').style.width = (e.hh/h.hp*100)+'%'; $('#gr-bh').style.width = (e.bh/bo.hp*100)+'%';
-      $('#gr-hn').textContent = `${e.hh}/${h.hp}`; $('#gr-bn').textContent = `${e.bh}/${bo.hp}`;
-      const f = e.who==='h' ? $('#gr-bf') : $('#gr-hf'); f.classList.remove('hit'); void f.offsetWidth; f.classList.add('hit');
-      const p = document.createElement('div'); p.textContent = (e.who==='h' ? 'あなたのこうげき！ ' : `${bo.name}のこうげき！ `) + (e.crit?'かいしんの一撃！ ':'') + (e.em>1?'こうかはばつぐんだ！ ':e.em<1?'こうかはいまひとつ… ':'') + e.dmg + 'ダメージ';
-      if (e.who==='b') p.className = 'b';
-      const lg = $('#gr-log'); lg.prepend(p); while (lg.children.length > 4) lg.lastChild.remove();
-      timer = setTimeout(step, fast ? 60 : (e.crit ? 650 : 420));
+    let busy = false, timer = null;
+    const bars = (hh, bh) => { $('#gr-hh').style.width = (hh/h.hp*100)+'%'; $('#gr-bh').style.width = (bh/bo.hp*100)+'%'; $('#gr-hn').textContent = `${hh}/${h.hp}`; $('#gr-bn').textContent = `${bh}/${bo.hp}`; };
+    const log = (txt, b) => { const p = document.createElement('div'); p.textContent = txt; if (b) p.className = 'b'; const lg = $('#gr-log'); lg.prepend(p); while (lg.children.length > 4) lg.lastChild.remove(); };
+    const ready = () => {
+      const it = INTENT[B.hide ? 'hide' : B.intent];
+      $('#gr-int').className = 'gr-intent ' + (B.hide ? 'hide' : B.intent);
+      $('#gr-int').innerHTML = `<span>${esc(bo.name)}のようす</span><b>${it[0]}</b><small>${it[1]}</small>`;
+      $('#gr-ch').hidden = !B.ch;
+      $('#gr-turn').textContent = `ターン ${B.t+1} / ${MAX_TURNS}`;
+      $('#gr-cd-heal').textContent = `HPを35%回復（のこり${B.heals}回）`;
+      o.querySelectorAll('.gr-cmd').forEach(b => { b.disabled = b.dataset.cmd==='heal' && (B.heals<=0 || B.hh>=h.hp); });
+      busy = false;
+    };
+    const play = cmd => {
+      if (busy || B.over) return; busy = true;
+      o.querySelectorAll('.gr-cmd').forEach(b => b.disabled = true);
+      const ev = turn(B, h, bo, cmd, Math.random); let k = 0;
+      const step = () => {
+        const e = ev[k++]; if (!e){ return B.over ? end() : ready(); }
+        bars(e.hh, e.bh); log(evText(e, bo), e.who==='b');
+        if (e.dmg){ const f = e.who==='h' ? $('#gr-bf') : $('#gr-hf'); f.classList.remove('hit'); void f.offsetWidth; f.classList.add('hit'); }
+        $('#gr-ch').hidden = !B.ch;
+        timer = setTimeout(step, fast ? 60 : (e.crit || e.big || e.k==='smash' ? 750 : 480));
+      };
+      step();
     };
     const end = () => {
-      clearTimeout(timer); $('#gr-skip').remove();
-      const last = res.log[res.log.length-1];
-      $('#gr-hh').style.width = (last.hh/h.hp*100)+'%'; $('#gr-bh').style.width = (last.bh/bo.hp*100)+'%';
-      $('#gr-hn').textContent = `${last.hh}/${h.hp}`; $('#gr-bn').textContent = `${last.bh}/${bo.hp}`;
-      if (res.win) $('#gr-bf').innerHTML = bossSVG(bo,120,true);
+      clearTimeout(timer);
+      const rw = finish(S, i, bo, B);
+      ['#gr-cmds','#gr-foot','#gr-int'].forEach(s => $(s).remove());
+      bars(B.hh, B.bh);
+      if (B.win) $('#gr-bf').innerHTML = bossSVG(bo,120,true);
       const left = BOSS_TRIES - S.boss.tries;
-      $('#gr-end').innerHTML = res.win
-        ? `<h3 class="win">${esc(bo.name)}をたおした！</h3><p>コイン +${rw.coins}${rw.first?'（はじめてたおしたボーナスつき）':''}</p>${rw.t?`<p class="tk">スクリーンタイム延長券（${window.Tickets?Tickets.label(rw.t.min):''}）をゲット！</p>`:''}`
-        : `<h3 class="lose">${res.timeout?'たおしきれなかった…':'まけてしまった…'}</h3><p>勉強してレベルを上げたり、そうびを強くしたりしてから、また挑戦しよう！</p>`;
-      $('#gr-end').innerHTML += `<p class="sm">きょう挑戦できるのは あと${left}回</p><button class="gr-close" id="gr-close">とじる</button>`;
-      if (res.win && app.fanfare) app.fanfare();
+      $('#gr-end').innerHTML = (B.win
+        ? `<h3 class="win">${esc(bo.name)}をたおした！</h3><p>${B.t+1}ターンで勝利！ コイン +${rw.coins}${rw.first?'（はじめてたおしたボーナスつき）':''}</p>${rw.t?`<p class="tk">スクリーンタイム延長券（${window.Tickets?Tickets.label(rw.t.min):''}）をゲット！</p>`:''}`
+        : `<h3 class="lose">${B.ran?'にげだした…':B.timeout?'たおしきれなかった…':'まけてしまった…'}</h3><p>大技はぼうぎょ、ボスが守ったりためたりするときは「ためる」がコツ。勉強してレベルを上げ、そうびを強くしてまた挑戦しよう！</p>`)
+        + `<p class="sm">きょう挑戦できるのは あと${left}回</p><button class="gr-close" id="gr-close">とじる</button>`;
+      if (B.win && app.fanfare) app.fanfare();
       const c = $('#gr-close'); c.focus(); c.onclick = close;
     };
     const close = () => { clearTimeout(timer); o.remove(); battle = null; app.render(); };
-    $('#gr-skip').onclick = () => { k = res.log.length; end(); };
+    $('#gr-cmds').addEventListener('click', e => { const b = e.target.closest('[data-cmd]'); if (b && !b.disabled) play(b.dataset.cmd); });
+    $('#gr-run').onclick = () => { if (busy || B.over) return; B.over = true; B.ran = true; end(); };
+    o.addEventListener('keydown', e => { if (e.key==='Escape' && B.over) close(); });
+    ready();
+    const f = o.querySelector('.gr-cmd'); if (f) f.focus();
+  }
+
+  /* ---------- 延長券 → そうび交換 ----------
+     未使用の延長券1枚と引きかえに、えらんだ部位で「いまつけているそうびより1つ上のレア度」のそうびがもらえる（何もつけていなければR）。
+     属性は自分でえらべる。URはここでしか手に入らない。使った券は「使用済み」になり、t.ex に交換したそうびの id が入る */
+  function nextRar(S, slot){ const g = BY[S.equip[slot]]; if (!g) return 'R'; return RARS[Math.min(RARS.length-1, RARS.indexOf(g.r)+1)]; }
+  const freeTickets = S => (Array.isArray(S.tickets) ? S.tickets : []).filter(t=>!t.used).sort((a,b)=>(a.min<0?1e9:a.min)-(b.min<0?1e9:b.min));
+  const tkLabel = t => window.Tickets && Tickets.label ? Tickets.label(t.min) : (t.min<0 ? '無制限' : t.min+'分');
+  function exchange(S, tid, slot, e){
+    st(S);
+    const t = freeTickets(S).find(x=>x.id===tid); if (!t || !SK[slot] || !EK[e]) return null;
+    const r = nextRar(S, slot), g = pick(LIST.filter(x=>x.s===slot && x.r===r && x.e===e));
+    const isNew = !S.gear[g.id];
+    S.gear[g.id] = (S.gear[g.id]||0) + 1;
+    S.equip[slot] = g.id;
+    t.used = Date.now(); t.ex = g.id;
+    app.save();
+    return {g, isNew, t};
+  }
+  let xs = null;
+  function exHTML(S){
+    const tk = freeTickets(S); if (!tk.find(t=>t.id===xs.tid)) xs.tid = tk[0] ? tk[0].id : null;
+    const cur = BY[S.equip[xs.slot]], r = nextRar(S, xs.slot);
+    return `<div class="gr-xbox"><h3>延長券でそうび交換</h3>
+      <p class="gr-muted">延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえるよ。URはここでしか手に入らない最高ランク！ 使った券は「使用済み」になって、もうスクリーンタイムには使えないよ。</p>
+      <div class="gr-xl">1. 部位をえらぶ</div>
+      <div class="gr-tabs">${SLOTS.map(s=>{ const g=BY[S.equip[s.k]]; return `<button data-x-slot="${s.k}" aria-pressed="${xs.slot===s.k}">${s.name}（${g?g.r:'なし'}→${nextRar(S,s.k)}）</button>`; }).join('')}</div>
+      <div class="gr-xl">2. 属性をえらぶ</div>
+      <div class="gr-tabs">${ELEM.map(e=>`<button data-x-e="${e.k}" aria-pressed="${xs.e===e.k}" style="--ec:${e.c}">${e.name}</button>`).join('')}</div>
+      <div class="gr-xl">3. 使う券をえらぶ</div>
+      <div class="gr-tabs">${tk.length ? tk.map(t=>`<button data-x-tk="${t.id}" aria-pressed="${xs.tid===t.id}">${t.r}・${esc(tkLabel(t))}</button>`).join('') : '<span class="gr-muted">未使用の延長券がないよ</span>'}</div>
+      <p class="gr-xsum">${SK[xs.slot].name}：${cur?esc(cur.name)+'（'+cur.r+'）':'なし'} → <b style="color:${RCOL[r]}">${r}</b> の${EK[xs.e].name}のそうび${r==='UR'&&cur&&cur.r==='UR'?'（URどうしなら強化に使える）':''}</p>
+      <div class="gr-xbtns"><button class="gr-close" data-x-go ${xs.tid?'':'disabled'}>券を1枚使って交換する</button><button class="gr-skip" data-x-close>やめる</button></div></div>`;
+  }
+  function openExchange(){
+    const S = st(app.get()); if (battle) return;
+    const w = BY[S.equip.w];
+    xs = {slot: ui.slot, e: w ? w.e : 'f', tid: null};
+    const o = document.createElement('div'); o.id = 'gr-ov'; o.setAttribute('role','dialog'); o.setAttribute('aria-label','延長券でそうび交換');
+    o.innerHTML = `<div id="gr-bt" class="gr">${exHTML(S)}</div>`;
+    document.body.appendChild(o); battle = {o};
+    const close = () => { o.remove(); battle = null; xs = null; app.render(); };
+    const redraw = () => { o.firstChild.innerHTML = exHTML(st(app.get())); };
     o.addEventListener('keydown', e => { if (e.key==='Escape') close(); });
-    timer = setTimeout(step, 500);
+    o.addEventListener('click', e => {
+      const t = e.target.closest('[data-x-slot],[data-x-e],[data-x-tk],[data-x-go],[data-x-close]'); if (!t || t.disabled) return;
+      e.stopPropagation();
+      if (t.dataset.xSlot){ xs.slot = t.dataset.xSlot; ui.slot = xs.slot; return redraw(); }
+      if (t.dataset.xE){ xs.e = t.dataset.xE; return redraw(); }
+      if (t.dataset.xTk){ xs.tid = t.dataset.xTk; return redraw(); }
+      if (t.hasAttribute('data-x-close')) return close();
+      if (t.hasAttribute('data-x-go')){
+        const r = exchange(st(app.get()), xs.tid, xs.slot, xs.e); if (!r) return;
+        o.firstChild.innerHTML = `<div class="gr-xbox gr-xres"><div class="gr-xr" style="color:${RCOL[r.g.r]}">${r.g.r}${r.isNew?'　NEW!':''}</div>${svg(r.g,150)}<h3>${esc(r.g.name)}</h3><p class="gr-muted">${esc(r.g.desc)}</p><p>${esc(SK[r.g.s].stat)} +${power(st(app.get()),r.g)}　そうびしたよ！</p><p class="gr-muted">${esc(tkLabel(r.t))}の延長券を使ったよ</p><button class="gr-close" data-x-close>とじる</button></div>`;
+        if (app.fanfare) app.fanfare();
+        o.querySelector('[data-x-close]').focus();
+      }
+    });
+    const f = o.querySelector('[data-x-go]') || o.querySelector('[data-x-close]'); if (f) f.focus();
   }
 
   /* ---------- 画面 ---------- */
@@ -544,6 +701,30 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
 .gr-end{text-align:center}.gr-end:empty{display:none}.gr-end h3{font-size:22px;margin:0;letter-spacing:.08em}.gr-end .win{color:#f3e3b0;text-shadow:0 0 12px #c89a2a}.gr-end .lose{color:#ffb0b0}.gr-end p{margin:4px 0}.gr-end .tk{color:#f3e3b0;font-weight:900}.gr-end .sm{font-size:12px;color:#a8b0cc}
 .gr-skip,.gr-close{font:inherit;font-weight:900;letter-spacing:.1em;border-radius:4px;padding:8px 18px;border:1px solid #c8d0e8;background:rgba(5,7,12,.6);color:#f4f1ff;cursor:pointer;align-self:center}
 .gr-close{background:linear-gradient(180deg,#f3e3b0,#c89a2a);border-color:#f3e3b0;color:#1a1408}
+
+.gr-it.UR{border-color:transparent;border-width:2px;background:radial-gradient(circle at 50% 30%,rgba(255,80,110,.45),#0a0e1c 72%) padding-box,conic-gradient(from 0deg,#fff3c0,#ff3d5a,#ffd23a,#fff,#ff3d5a,#fff3c0) border-box;box-shadow:0 0 14px rgba(255,61,90,.55)}
+.gr-it.UR .r{color:#ffd0d8}
+.gr-intent{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline;padding:8px 12px;border-radius:8px;border:2px solid #4a5474;background:rgba(5,7,12,.75)}
+.gr-intent span{font-size:11px;color:#a8b0cc;grid-row:span 2}.gr-intent b{font-size:17px;letter-spacing:.06em}.gr-intent small{font-size:12px;color:#c8d0e8}
+.gr-intent.charge,.gr-intent.smash{border-color:#ff5a36;box-shadow:0 0 12px rgba(255,90,54,.5)}.gr-intent.charge b,.gr-intent.smash b{color:#ffb08a}
+.gr-intent.guard{border-color:#4cb8ff}.gr-intent.guard b{color:#a8dcff}.gr-intent.hide b{color:#b06aff}
+.gr-cmds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media (max-width:520px){.gr-cmds{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gr-cmd{font:inherit;cursor:pointer;border-radius:6px;padding:9px 4px;border:2px solid #e8ecf8;background:linear-gradient(180deg,#26346a,#0e1430);color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:0 0 0 2px #05070c}
+.gr-cmd b{font-size:16px;letter-spacing:.1em}.gr-cmd span{font-size:11px;color:#c8d0e8;text-align:center}
+.gr-cmd:hover:not(:disabled),.gr-cmd:focus-visible{border-color:#f3e3b0;box-shadow:0 0 0 2px #05070c,0 0 12px rgba(243,227,176,.6)}
+.gr-cmd:disabled{opacity:.4;cursor:default}
+.gr-foot{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#a8b0cc}
+.gr-run{font:inherit;font-size:12px;background:none;border:1px solid #5a6070;color:#c8d0e8;border-radius:4px;padding:4px 10px;cursor:pointer}
+.gr-ch{font-size:11px;font-weight:900;color:#1a1408;background:linear-gradient(180deg,#fff3c0,#f2a33a);border-radius:3px;padding:1px 6px;box-shadow:0 0 8px #f2a33a}
+.gr-wk{color:#ffe08a;font-style:normal}.gr-rs{color:#a8b0cc;font-style:normal}
+.gr-btn.gold{border-color:#fff3c0;background:linear-gradient(180deg,#f3c44a,#9a6a10);box-shadow:0 0 10px rgba(243,196,74,.45)}
+.gr-xbox{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:10px;border:2px solid #e8ecf8;background:linear-gradient(180deg,#26346a,#0e1430);box-shadow:0 0 0 2px #05070c}
+.gr-xbox p{margin:0}.gr-xl{font-size:12px;font-weight:900;color:#f3e3b0;letter-spacing:.06em;margin-top:4px}
+.gr-xbox .gr-tabs button[style*="--ec"][aria-pressed=true]{background:var(--ec);border-color:#fff;color:#05070c}
+.gr-xsum{font-size:14px;padding:8px;border-radius:6px;background:rgba(5,7,12,.6)}
+.gr-xbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.gr-xbtns button:disabled{opacity:.4;cursor:default}
+.gr-xres{align-items:center;text-align:center}.gr-xr{font-size:26px;font-weight:900;letter-spacing:.1em;text-shadow:0 0 14px currentColor}
 @media (prefers-reduced-motion:reduce){.gr-fig.hit{animation:none}.gr-hp i{transition:none}}`;
 
   function itemHTML(S, g){
@@ -572,14 +753,19 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>ボスと戦う</h3>
-        <p class="gr-muted" style="margin:0">ボスはとても強い！ たくさん勉強してレベルを上げ、そうびを整えてから挑もう。きょう挑戦できるのは <b>あと${left}回</b>（1日${BOSS_TRIES}回）。ボスには弱点の属性がある！ 武器の属性が弱点ならダメージ1.5倍、耐性なら半分。相手に合わせて武器をつけかえよう。勝つとコイン、ごくまれに（${BOSS_TK_PCT}%・1日1枚まで）スクリーンタイム延長券が出るよ。</p>
+        <p class="gr-muted" style="margin:0">ボスはとても強い！ たくさん勉強してレベルを上げ、そうびを整えてから挑もう。戦いは毎ターン「こうげき・ためる・ぼうぎょ・かいふく」からえらぶ。ボスのようすを見て、大技にはぼうぎょ、ボスが守ったりためたりしているときは自分もためるのがコツ（6体目からは、ようすがかくれることもある）。きょう挑戦できるのは <b>あと${left}回</b>（1日${BOSS_TRIES}回）。ボスには弱点の属性がある！ 武器の属性が弱点ならダメージ1.5倍、耐性なら半分。相手に合わせて武器をつけかえよう。勝つとコイン、ごくまれに（${BOSS_TK_PCT}%・1日1枚まで）スクリーンタイム延長券が出るよ。</p>
         <div class="gr-boss">${BOSSES.map((bo,i)=>{ const un=unlocked(S,i), bt=S.boss.beat[bo.id]; const wr=un?winRate(h,bo):0;
-          const ch = wr>=.9?'楽勝':wr>=.6?'勝てそう':wr>=.3?'五分五分':wr>0?'きびしい':'今はむり';
-          return `<div class="gr-bo ${un?'':'lock'} ${bt?'beat':''}">${un?bossSVG(bo,80):`<svg viewBox="0 0 200 200" width="80" height="80"><text x="100" y="135" text-anchor="middle" font-size="110" fill="currentColor" opacity=".35">？</text></svg>`}<b>${i+1}. ${un?esc(bo.name):'？？？'}</b>${un?`<span>HP ${bo.hp}・こうげき ${bo.atk}・まもり ${bo.def}</span><span class="gr-el">弱点 <i style="--ec:${EK[bo.wk].c}">${EK[bo.wk].name}</i>　耐性 <i style="--ec:${EK[bo.rs].c}">${EK[bo.rs].name}</i></span>${h.ae?`<span class="gr-el">いまの武器：<i style="--ec:${EK[h.ae].c}">${EK[h.ae].name}</i> ${h.ae===bo.wk?'→ ダメージ1.5倍！':h.ae===bo.rs?'→ ダメージ半分…':''}</span>`:''}<span class="gr-chance">勝てる見こみ：${ch}</span>${bt?`<span>たおした回数 ${bt}</span>`:''}<button class="gr-btn" data-gr-fight="${i}" ${left>0?'':'disabled'}>${left>0?'たたかう':'また明日'}</button>`:'<span>前のボスをたおすと出てくる</span>'}</div>`; }).join('')}</div>
+          const ch = wr>=.9?'楽勝':wr>=.6?'勝てそう':wr>=.3?'五分五分':wr>0?'きびしい':'今はむり';  // うまく駆け引きしたときの見こみ
+          return `<div class="gr-bo ${un?'':'lock'} ${bt?'beat':''}">${un?bossSVG(bo,80):`<svg viewBox="0 0 200 200" width="80" height="80"><text x="100" y="135" text-anchor="middle" font-size="110" fill="currentColor" opacity=".35">？</text></svg>`}<b>${i+1}. ${un?esc(bo.name):'？？？'}</b>${un?`<span>HP ${bo.hp}・こうげき ${bo.atk}・まもり ${bo.def}</span><span class="gr-el">弱点 <i style="--ec:${EK[bo.wk].c}">${EK[bo.wk].name}</i>　耐性 <i style="--ec:${EK[bo.rs].c}">${EK[bo.rs].name}</i></span>${h.ae?`<span class="gr-el">いまの武器：<i style="--ec:${EK[h.ae].c}">${EK[h.ae].name}</i> ${h.ae===bo.wk?'→ ダメージ1.5倍！':h.ae===bo.rs?'→ ダメージ半分…':''}</span>`:''}<span class="gr-chance">勝てる見こみ：${ch}</span><span>（うまく戦ったとき）</span>${bt?`<span>たおした回数 ${bt}</span>`:''}<button class="gr-btn" data-gr-fight="${i}" ${left>0?'':'disabled'}>${left>0?'たたかう':'また明日'}</button>`:'<span>前のボスをたおすと出てくる</span>'}</div>`; }).join('')}</div>
+      </section>
+      <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
+        <h3>延長券でそうび交換</h3>
+        <p class="gr-muted" style="margin:0">スクリーンタイム延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえる（属性もえらべる）。SSRの上の最高ランク<b style="color:${RCOL.UR}">UR</b>は、ここでしか手に入らない！</p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>未使用の延長券 <b class="num">${freeTickets(S).length}</b>枚</span><button class="gr-btn gold" data-gr-ex="1" ${freeTickets(S).length?'':'disabled'}>延長券で交換する</button></div>
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>そうび　<span class="num">${own}</span> / ${LIST.length}</h3>
-        <p class="gr-muted" style="margin:0">ガチャで出たそうびを、タップしてつけかえよう。同じそうびがまた出ると「強化」されて強くなる（+1〜+5）。</p>
+        <p class="gr-muted" style="margin:0">ガチャで出たそうびを、タップしてつけかえよう（URは延長券との交換だけで手に入る）。同じそうびがまた出ると「強化」されて強くなる（+1〜+5）。</p>
         <div class="gr-tabs" role="group" aria-label="部位">${SLOTS.map(s=>`<button data-gr-slot="${s.k}" aria-pressed="${ui.slot===s.k}">${s.name}</button>`).join('')}</div>
         <div class="gr-tabs" role="group" aria-label="レア度">${['all',...RARS].map(r=>`<button data-gr-rar="${r}" aria-pressed="${ui.rar===r}">${r==='all'?'すべて':r}</button>`).join('')}<button data-gr-own="1" aria-pressed="${ui.own}">持っているものだけ</button></div>
         <p class="gr-muted" style="margin:0">${SK[ui.slot].name}：${slotOwn} / ${LIST.filter(g=>g.s===ui.slot).length}種（${SK[ui.slot].stat}が上がる）</p>
@@ -597,7 +783,7 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
     if (init.done) return; init.done = true;
     const s = document.createElement('style'); s.textContent = css; document.head.appendChild(s);
     document.addEventListener('click', e=>{
-      const t = e.target.closest('[data-gr-slot],[data-gr-rar],[data-gr-own],[data-gr-eq],[data-gr-fight]'); if (!t) return;
+      const t = e.target.closest('[data-gr-slot],[data-gr-rar],[data-gr-own],[data-gr-eq],[data-gr-fight],[data-gr-ex]'); if (!t || t.closest('#gr-ov')) return;
       const S = st(app.get());
       if (t.dataset.grSlot){ ui.slot = t.dataset.grSlot; app.render(); return; }
       if (t.dataset.grRar){ ui.rar = t.dataset.grRar; app.render(); return; }
@@ -606,8 +792,9 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
         if (S.equip[g.s]===g.id) delete S.equip[g.s]; else { S.equip[g.s] = g.id; app.toast(`${g.name}をそうびした！`); }
         app.save(); app.render(); return; }
       if (t.dataset.grFight!=null){ fight(+t.dataset.grFight); return; }
+      if (t.dataset.grEx){ openExchange(); return; }
     });
   }
 
-  window.Gear = {init, migrate, draw, undraw, svg, heroSVG, bossSVG, section, reportLine, stats, LIST, BY, BOSSES, sim, SLOTS};
+  window.Gear = {init, migrate, draw, undraw, svg, heroSVG, bossSVG, section, reportLine, stats, LIST, BY, BOSSES, sim, smart, mash, exchange, SLOTS};
 })();
