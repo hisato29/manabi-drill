@@ -14,12 +14,12 @@
      Gear.svg(g, size)            そうびの絵
      Gear.section(S)              主人公・ボス・そうび一覧（ガチャ画面に置く）
      Gear.reportLine(S)           おうちの人向けの1行
-   ※ URはガチャでは出ない。延長券1枚と交換で「つけているそうびの1つ上のレア度」がもらえる（Gear.exchange）
+   ※ URはガチャでは0.1%（天井なし）。延長券1枚と交換でも「つけているそうびの1つ上のレア度」がもらえる（Gear.exchange）
    ※ そうびの id は「部位の頭文字＋番号＋属性」。リストの並びを変えると id が変わるので、追加は各部位の末尾へ
    ========================================================= */
 (function(){
   'use strict';
-  const RARS = ['N','R','SR','SSR','UR'];   // UR はガチャでは出ない。延長券との交換だけで手に入る
+  const RARS = ['N','R','SR','SSR','UR'];   // UR はガチャ0.1%（天井なし）か、延長券との交換で手に入る
   const RCOL = {N:'#5b8fc7', R:'#3fa86a', SR:'#d9a21b', SSR:'#c04fd6', UR:'#ff3d5a'};
   const BACK = {N:2, R:4, SR:8, SSR:20, UR:40};          // だぶりのコイン返し（ガチャのルールと同じ）
   const SLOTS = [
@@ -37,7 +37,7 @@
     {k:'g', pre:'ゲイル・',   name:'かぜ',     c:'#3fe08a', l:'#c8ffe0', d:'#0a5a32'},
   ];
   const EK = Object.fromEntries(ELEM.map(e=>[e.k,e]));
-  // [部位, レア度, 名前, 絵の形, つよさ, せつめい]  ※各部位 N9・R6・SR3・SSR2・UR1 × 属性4 ＝ 84種、5部位で420種（URは延長券との交換だけ）
+  // [部位, レア度, 名前, 絵の形, つよさ, せつめい]  ※各部位 N9・R6・SR3・SSR2・UR1 × 属性4 ＝ 84種、5部位で420種（URはガチャ0.1%か延長券との交換）
   const BASE = `w|N|ブロンズソード|sword|5|青銅をきたえた片手剣。旅立ちの一本。
 w|N|アイアンダガー|dagger|6|すばやく連続で切りつけられる短剣。
 w|N|ハンドアックス|axe|6|片手でふるえる小型のおの。
@@ -608,7 +608,7 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
     const tk = freeTickets(S); if (!tk.find(t=>t.id===xs.tid)) xs.tid = tk[0] ? tk[0].id : null;
     const cur = BY[S.equip[xs.slot]], r = nextRar(S, xs.slot);
     return `<div class="gr-xbox"><h3>延長券でそうび交換</h3>
-      <p class="gr-muted">延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえるよ。URはここでしか手に入らない最高ランク！ 使った券は「使用済み」になって、もうスクリーンタイムには使えないよ。</p>
+      <p class="gr-muted">延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえるよ。URはガチャではめったに出ない最高ランク！ 使った券は「使用済み」になって、もうスクリーンタイムには使えないよ。</p>
       <div class="gr-xl">1. 部位をえらぶ</div>
       <div class="gr-tabs">${SLOTS.map(s=>{ const g=BY[S.equip[s.k]]; return `<button data-x-slot="${s.k}" aria-pressed="${xs.slot===s.k}">${s.name}（${g?g.r:'なし'}→${nextRar(S,s.k)}）</button>`; }).join('')}</div>
       <div class="gr-xl">2. 属性をえらぶ</div>
@@ -760,12 +760,12 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>延長券でそうび交換</h3>
-        <p class="gr-muted" style="margin:0">スクリーンタイム延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえる（属性もえらべる）。SSRの上の最高ランク<b style="color:${RCOL.UR}">UR</b>は、ここでしか手に入らない！</p>
+        <p class="gr-muted" style="margin:0">スクリーンタイム延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえる（属性もえらべる）。SSRの上の最高ランク<b style="color:${RCOL.UR}">UR</b>はガチャでは0.1%しか出ないけど、ここなら確実に手に入る！</p>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>未使用の延長券 <b class="num">${freeTickets(S).length}</b>枚</span><button class="gr-btn gold" data-gr-ex="1" ${freeTickets(S).length?'':'disabled'}>延長券で交換する</button></div>
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>そうび　<span class="num">${own}</span> / ${LIST.length}</h3>
-        <p class="gr-muted" style="margin:0">ガチャで出たそうびを、タップしてつけかえよう（URは延長券との交換だけで手に入る）。同じそうびがまた出ると「強化」されて強くなる（+1〜+5）。</p>
+        <p class="gr-muted" style="margin:0">ガチャで出たそうびを、タップしてつけかえよう（URはガチャで0.1%、または延長券との交換で手に入る）。同じそうびがまた出ると「強化」されて強くなる（+1〜+5）。</p>
         <div class="gr-tabs" role="group" aria-label="部位">${SLOTS.map(s=>`<button data-gr-slot="${s.k}" aria-pressed="${ui.slot===s.k}">${s.name}</button>`).join('')}</div>
         <div class="gr-tabs" role="group" aria-label="レア度">${['all',...RARS].map(r=>`<button data-gr-rar="${r}" aria-pressed="${ui.rar===r}">${r==='all'?'すべて':r}</button>`).join('')}<button data-gr-own="1" aria-pressed="${ui.own}">持っているものだけ</button></div>
         <p class="gr-muted" style="margin:0">${SK[ui.slot].name}：${slotOwn} / ${LIST.filter(g=>g.s===ui.slot).length}種（${SK[ui.slot].stat}が上がる）</p>

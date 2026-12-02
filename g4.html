@@ -222,6 +222,7 @@ td.num,th.num{text-align:right}
 @keyframes spin{to{transform:rotate(360deg)}}
 .reveal{position:relative;background:var(--card);border-radius:20px;border:5px solid var(--rc);padding:20px 22px;width:min(360px,100%);display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;animation:boing .55s cubic-bezier(.2,1.8,.4,1)}
 .reveal .rar{font-weight:900;font-size:22px;letter-spacing:.08em;color:var(--rc)}
+.reveal .rar.UR{background:linear-gradient(90deg,#fff3c0,#ff3d5a,#ffd23a,#ff3d5a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px #ff3d5a)}
 .reveal .rar.SSR{background:linear-gradient(90deg,#ff5e5e,#ffb84d,#3fbf6b,#3a9ad9,#a45eff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .reveal h3{font-size:24px;font-weight:900}
 .reveal p{margin:0;font-size:14px;color:var(--muted)}
@@ -960,9 +961,9 @@ function sendReport(s, score, allDone){
 /* =========================================================
    コイン・レベルアップ・ガチャ（中1版と同じルール）
    正解+1（5コンボ以上+2）／メニュー完了+10／まちがい克服+3／単元★3つ+20／レベルアップ+10／ログイン+3
-   1回10コイン・10連90コイン／N60 R28 SR10 SSR2／200回以内にSSR確定（2026-12-02 hisato指定：10連のSR確定なし）
+   1回10コイン・10連90コイン／N59.9 R28 SR10 SSR2 UR0.1／200回以内にSSR確定（URは天井なし）（2026-12-02 hisato指定：10連のSR確定なし）
    ========================================================= */
-const RAR = {N:{c:'#5b8fc7',label:'N',back:2},R:{c:'#3fa86a',label:'R',back:4},SR:{c:'#d9a21b',label:'SR',back:8},SSR:{c:'#c04fd6',label:'SSR',back:20}};
+const RAR = {N:{c:'#5b8fc7',label:'N',back:2},R:{c:'#3fa86a',label:'R',back:4},SR:{c:'#d9a21b',label:'SR',back:8},SSR:{c:'#c04fd6',label:'SSR',back:20},UR:{c:'#ff3d5a',label:'UR',back:40}};
 // ガチャの景品は gear.js の「そうび」（小4・中1共通）。monSVG はライバル（ドヤゴン）の絵に使う
 
 function hashStr(t){ let h=2166136261; for (const c of t){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
@@ -1009,7 +1010,7 @@ const PITY = 200;   // 天井：この回数以内にSSRが必ず出る
 function drawOne(forceSR){
   let r;
   if (S.pity>=PITY-1) r='SSR';
-  else { const x=Math.random()*100; r = x<2?'SSR':x<12?'SR':x<40?'R':'N'; }
+  else { const x=Math.random()*100; r = x<0.1?'UR':x<2.1?'SSR':x<12.1?'SR':x<40.1?'R':'N'; }   // UR 0.1%（天井なし） SSR 2% SR 10% R 28% N 59.9%
   if (forceSR && (r==='N'||r==='R')) r = Math.random()<.17?'SSR':'SR';
   S.pity = r==='SSR' ? 0 : S.pity+1;
   const t = Tickets.roll(S, r);   // 景品がスクリーンタイム延長券になることがある
@@ -1027,13 +1028,13 @@ function pull(n){
   setTimeout(()=>showPull(res, n), 500);
 }
 function showPull(res, n){
-  const best = res.reduce((a,b)=>['N','R','SR','SSR'].indexOf(b.m.r)>['N','R','SR','SSR'].indexOf(a.m.r)?b:a);
+  const best = res.reduce((a,b)=>['N','R','SR','SSR','UR'].indexOf(b.m.r)>['N','R','SR','SSR','UR'].indexOf(a.m.r)?b:a);
   const br = best.m.r;
   // カプセルの色でレア度を予告（SSRはときどき金から虹に「昇格」）
   const promote = br==='SSR' && Math.random()<.5;
-  const col = br==='SSR' ? (promote?RAR.SR.c:'rainbow') : br==='SR' ? RAR.SR.c : pick(['#5b8fc7','#3fa86a','#e0457b','#4fb3c9']);
+  const col = br==='SSR'||br==='UR' ? (promote?RAR.SR.c:'rainbow') : br==='SR' ? RAR.SR.c : pick(['#5b8fc7','#3fa86a','#e0457b','#4fb3c9']);
   const fx=document.createElement('div'); fx.className='fx'; fx.setAttribute('role','dialog'); fx.setAttribute('aria-label','ガチャのけっか');
-  fx.innerHTML=`<div class="stage"><div class="capsule ${col==='rainbow'?'rainbow':''} ${br==='SR'||br==='SSR'?'glow':''}" style="--c1:${col==='rainbow'?'#fff25e':col}"></div><div class="tap">タップでスキップ</div></div>`;
+  fx.innerHTML=`<div class="stage"><div class="capsule ${col==='rainbow'?'rainbow':''} ${br==='SR'||br==='SSR'||br==='UR'?'glow':''}" style="--c1:${col==='rainbow'?'#fff25e':col}"></div><div class="tap">タップでスキップ</div></div>`;
   document.body.appendChild(fx); ticks(6);
   let done=false;
   const promoteT = promote ? setTimeout(()=>{ const c=fx.querySelector('.capsule'); if(c){ c.classList.add('rainbow'); c.style.setProperty('--c1','#fff25e'); if(S.sound){ tone(880,0,.15,'square',.06); tone(1320,.12,.3,'square',.06);} } },1500) : null;
@@ -1042,18 +1043,18 @@ function showPull(res, n){
     const st=fx.querySelector('.stage');
     let inner;
     if (n===1 && res[0].t){ const {m,t}=res[0];
-      inner = `<div class="reveal" style="--rc:${RAR[m.r].c};--tk-hole:var(--card)"><span class="new">延長券！</span><span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR'].indexOf(m.r)+1)} ${m.r}</span>${Tickets.badge(t)}<h3>スクリーンタイム延長券</h3><p>${t.min<0?'その日は時間を気にせず遊べる <b>無制限</b> の券。':`ゲームや動画の時間を <b>${Tickets.label(t.min)}</b> のばせる券。`}使うときは「ガチャ・そうび」の下の券をスライドしてね。</p>
+      inner = `<div class="reveal" style="--rc:${RAR[m.r].c};--tk-hole:var(--card)"><span class="new">延長券！</span><span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR','UR'].indexOf(m.r)+1)} ${m.r}</span>${Tickets.badge(t)}<h3>スクリーンタイム延長券</h3><p>${t.min<0?'その日は時間を気にせず遊べる <b>無制限</b> の券。':`ゲームや動画の時間を <b>${Tickets.label(t.min)}</b> のばせる券。`}使うときは「ガチャ・そうび」の下の券をスライドしてね。</p>
         <div class="actions" style="justify-content:center;margin-top:6px">${S.coins>=10?'<button class="go" data-fx="again1">もう1回（10コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div>`;
     } else if (n===1){ const {m,isNew,back}=res[0];
-      inner = `<div class="reveal" style="--rc:${RAR[m.r].c}">${isNew?'<span class="new">NEW!</span>':''}<span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR'].indexOf(m.r)+1)} ${m.r}</span>${Gear.svg(m.g,150)}<h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p><p><b>${Gear.SLOTS.find(x=>x.k===m.g.s).name}</b>・つよさ +${m.g.pw}${S.equip[m.g.s]===m.id?'（そうびしたよ！）':''}</p>${isNew?'':`<span class="dup">もう持っているので強化！ <span class="coin"></span> ${back}コイン ももらったよ</span>`}
+      inner = `<div class="reveal" style="--rc:${RAR[m.r].c}">${isNew?'<span class="new">NEW!</span>':''}<span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR','UR'].indexOf(m.r)+1)} ${m.r}</span>${Gear.svg(m.g,150)}<h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p><p><b>${Gear.SLOTS.find(x=>x.k===m.g.s).name}</b>・つよさ +${m.g.pw}${S.equip[m.g.s]===m.id?'（そうびしたよ！）':''}</p>${isNew?'':`<span class="dup">もう持っているので強化！ <span class="coin"></span> ${back}コイン ももらったよ</span>`}
         <div class="actions" style="justify-content:center;margin-top:6px">${S.coins>=10?'<button class="go" data-fx="again1">もう1回（10コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div>`;
     } else {
       inner = `<div style="display:flex;flex-direction:column;gap:12px;align-items:center;position:relative"><div class="tenlist">${res.map((x,i)=>`<div class="cell" style="--rc:${RAR[x.m.r].c};animation-delay:${i*.08}s">${x.isNew?'<span class="nw">NEW</span>':''}${x.t?Tickets.mini(x.t):Gear.svg(x.m.g,64)}<span>${x.m.r}</span></div>`).join('')}</div>
         <div class="reveal" style="--rc:${RAR[br].c};width:min(520px,100%);padding:12px"><p>新しいそうびが ${res.filter(x=>x.isNew).length}種類！${res.some(x=>x.t)?` 延長券 ${res.filter(x=>x.t).length}枚（${Tickets.total(res.filter(x=>x.t).map(x=>x.t))}）ゲット！`:''}${res.some(x=>x.back)?` だぶりは強化＋ <span class="coin"></span> ${res.reduce((a,x)=>a+x.back,0)}コイン。`:''}</p>
         <div class="actions" style="justify-content:center">${S.coins>=90?'<button class="go" data-fx="again10">もう10連（90コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div></div>`;
     }
-    st.innerHTML = `${br==='SSR'?'<div class="rays rainbow"></div>':br==='SR'?'<div class="rays"></div>':''}<div class="burst" style="--c1:${rc}"></div>${inner}`;
-    fanfare({N:0,R:1,SR:2,SSR:3}[br]); if (br==='SSR') confetti();
+    st.innerHTML = `${br==='SSR'||br==='UR'?'<div class="rays rainbow"></div>':br==='SR'?'<div class="rays"></div>':''}<div class="burst" style="--c1:${rc}"></div>${inner}`;
+    fanfare({N:0,R:1,SR:2,SSR:3,UR:3}[br]); if (br==='SSR'||br==='UR') confetti();
     const f=fx.querySelector('.go'); if(f) f.focus();
   };
   const timer=setTimeout(open, promote?2600:2000);
@@ -1072,7 +1073,7 @@ function renderGacha(){
         <div class="wallet"><span class="coin big"></span><span class="num">${S.coins}</span><span style="font-size:16px">コイン</span></div>
         <div class="actions"><button class="go" data-act="pull1" ${S.coins<10?'disabled':''}>1回まわす（10コイン）</button><button class="go" data-act="pull10" ${S.coins<90?'disabled':''} style="background:var(--red);box-shadow:0 3px 0 color-mix(in srgb,var(--red) 60%,#000)">10連（90コイン）</button></div>
         <div class="pity">${S.pity>=PITY-1?'<b style="color:var(--red)">次はSSR確定！</b>':`あと${PITY-S.pity}回以内にSSRが必ず出る`}</div>
-        <div class="rates">出る確率：N 60%・R 28%・SR 10%・SSR 2%｜だぶりはコインにもどる（N 2・R 4・SR 8・SSR 20）${Tickets.rateText(S)?'｜'+Tickets.rateText(S):''}</div>
+        <div class="rates">出る確率：N 59.9%・R 28%・SR 10%・SSR 2%・UR 0.1%（URは天井なし）｜だぶりはコインにもどる（N 2・R 4・SR 8・SSR 20・UR 40）${Tickets.rateText(S)?'｜'+Tickets.rateText(S):''}</div>
         <div class="small muted">コインのもらい方：1問正解 +1（5れんぞく以上 +2）、メニュー完了 +10、まちがい克服 +3、単元で★3つ +20、レベルアップ +10、その日はじめて開く +3、今日の目標時間を達成 +10、正解の8%でラッキー +5</div>
       </div>
     </section>
