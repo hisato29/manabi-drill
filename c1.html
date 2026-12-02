@@ -659,14 +659,15 @@ let pendingTk=[];
 function flushTickets(){if(pendingTk.length){toast(pendingTk.join('　'));pendingTk=[];sfx('coin');}}
 function loginBonus(){if(S.login!==today()){const first=!S.login&&!S.pulls&&!S.xp;S.login=today();if(first)giveCoins(20,'はじめてのプレゼント');else giveCoins(3,'ログインボーナス');save();}}
 const COST=10,COST10=90,REFUND={N:2,R:4,SR:8,SSR:20};
-function rollRarity(minSR){if(S.pity>=29)return 'SSR';if(minSR){return Math.random()<.02/.12?'SSR':'SR';}let r=Math.random(),a=0;for(const [k,p] of RATE){a+=p;if(r<a)return k;}return 'N';}
+const PITY=200;// 天井：この回数以内にSSRが必ず出る（10連のSR確定はなし）
+function rollRarity(minSR){if(S.pity>=PITY-1)return 'SSR';if(minSR){return Math.random()<.02/.12?'SSR':'SR';}let r=Math.random(),a=0;for(const [k,p] of RATE){a+=p;if(r<a)return k;}return 'N';}
 function pull1(minSR){S.pulls++;const rar=rollRarity(minSR);S.pity=rar==='SSR'?0:S.pity+1;
   const t=Tickets.roll(S,rar);if(t)return {it:['ticket','延長券',rar],t,isNew:false,sh:0};// 景品がスクリーンタイム延長券になることがある
   Gear.migrate(S);const d=Gear.draw(S,rar),g=d.g;// だぶりのコイン返し（REFUND と同じ値）は Gear.draw の中で済んでいる
   return {it:[g.id,g.name,rar],g,isNew:d.isNew,sh:d.back};}
 const RANK={N:0,R:1,SR:2,SSR:3};
 function pull(n){const cost=n===10?COST10:COST;if(S.coins<cost)return null;S.coins-=cost;const res=[];
-  for(let i=0;i<n;i++)res.push(pull1(n===10&&i===9&&!res.some(r=>RANK[r.it[2]]>=2)));save();return res;}
+  for(let i=0;i<n;i++)res.push(pull1(false));save();return res;}
 
 /* ====== 効果音・演出 ====== */
 let AC=null;
@@ -794,11 +795,11 @@ function vGacha(){
   Gear.migrate(S);
   return `<section class="panel"><div class="gtop"><div style="display:flex;flex-direction:column;gap:8px">
     <h2>そうびガチャ</h2>
-    <div class="tix"><span><b class="num">${S.coins}</b> コイン</span><span class="small muted">SSR確定まであと ${30-S.pity}回</span></div>
+    <div class="tix"><span><b class="num">${S.coins}</b> コイン</span><span class="small muted">SSR確定まであと ${PITY-S.pity}回</span></div>
     <p class="small muted">コインのため方：1問正解 +1（5コンボ以上は +2）／きょうのメニュークリア +10／まちがえた問題を克服 +3／正解の8%で「ラッキー」+5／バッジ +20／レベルアップ +10／その日の目標60分を達成 +10／その日はじめて開くと +3</p>
-    <p class="small muted">出る確率：N 60%・R 28%・SR 10%・SSR 2%。30回以内に必ずSSRが1つ出ます。だぶったらコインが返ってきます（N 2・R 4・SR 8・SSR 20）。${Tickets.rateText(S)?'<br>'+Tickets.rateText(S)+'。':''}</p></div>
+    <p class="small muted">出る確率：N 60%・R 28%・SR 10%・SSR 2%。${PITY}回以内に必ずSSRが1つ出ます。だぶったらコインが返ってきます（N 2・R 4・SR 8・SSR 20）。${Tickets.rateText(S)?'<br>'+Tickets.rateText(S)+'。':''}</p></div>
     <div style="display:flex;flex-direction:column;gap:10px;align-items:center"><button class="btn gbtn" data-act="pull" ${S.coins>=COST?'':'disabled'}>1回 ${COST}コイン</button>
-    <button class="btn sm" data-act="pull10" ${S.coins>=COST10?'':'disabled'}>10連 ${COST10}コイン（SR以上1つ確定）</button></div></div></section>
+    <button class="btn sm" data-act="pull10" ${S.coins>=COST10?'':'disabled'}>10連 ${COST10}コイン</button></div></div></section>
   <div class="panel" style="margin-top:16px">${Tickets.section(S)}</div>
   <div class="panel" style="margin-top:16px">${Gear.section(S)}</div>`;}
 function vRecord(){
