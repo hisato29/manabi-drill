@@ -144,7 +144,7 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
         LIST.push(g); BY[g.id]=g; }); }); }
 
   /* ---------- ボス ---------- */
-  // hp・atk・def は「小4のペース（1日20問正解）で、1体目は1〜2週間・5体目は3〜4か月・10体目は1年半くらい、勉強とそうびを整えてやっと勝てる」くらいに調整（かなりむずかしめ）。中1は問題数が多いぶん早く強くなる。tk はたおしたときに出る延長券のレア度
+  // hp・atk・def は「小4のペース（1日20問正解）で、1体目は1〜2週間・5体目は3〜4か月・10体目は1年半くらい、勉強とそうびを整えてやっと勝てる」くらいに調整（かなりむずかしめ）。中1は pace:2（1日40問で小4の1日20問と同じペース）。tk はたおしたときに出る延長券のレア度
   const BOSSES = [
     {id:'b1', name:'ダークウーズ',       kind:'ooze',    hp:270, atk:78, def:54,   c:'#2f8a7a', eye:'#ffe03a', wk:'f', rs:'i', tk:'N',  says:'グジュル…おまえの集中力、とかしてやる…'},
     {id:'b2', name:'ゴブリンウォーリア', kind:'goblin',  hp:360, atk:100, def:72,  c:'#5a7a3a', eye:'#ffb020', wk:'g', rs:'f', tk:'N',  says:'見直し？ そんなもの、いらねえよ！'},
@@ -213,8 +213,10 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
   }
 
   /* ---------- 主人公 ---------- */
-  const heroLv = S => Math.min(99, Math.floor(Math.sqrt((S.totalOk||0)/4)) + 1);
-  const okFor = l => 4*(l-1)*(l-1);     // そのレベルになるのに必要な正解数
+  // pace：1レベル上げるのに必要な正解数の倍率。中1は1日の問題数が小4の約2倍なので 2（同じ日数で同じレベルになる）
+  const pace = () => Math.max(1, Number(app.pace)||1);
+  const heroLv = S => Math.min(99, Math.floor(Math.sqrt((S.totalOk||0)/(4*pace()))) + 1);
+  const okFor = l => 4*pace()*(l-1)*(l-1);     // そのレベルになるのに必要な正解数
   const plus = (S,g) => Math.min(5, Math.max(0, (S.gear[g.id]||1) - 1));   // 強化（だぶり1つで+1、最大+5）
   const power = (S,g) => Math.round(g.pw * (1 + plus(S,g)*0.1));
   function setBonus(S){

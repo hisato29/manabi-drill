@@ -1055,7 +1055,7 @@ document.addEventListener('keydown',e=>{
 });
 load();
 Tickets.init({get:()=>S,save,toast});
-Gear.init({get:()=>S,save,toast,render:()=>{if(tab==='gacha'&&!quiz)render();},fanfare:()=>{sfx('SSR');confetti();}});
+Gear.init({get:()=>S,save,toast,pace:2,render:()=>{if(tab==='gacha'&&!quiz)render();},fanfare:()=>{sfx('SSR');confetti();}});
 if(Gear.migrate(S))save();
 loginBonus();
 if(!S.cur||!U[S.cur.math])S.cur=Object.assign({},DEFAULT_CUR);
