@@ -151,9 +151,9 @@
     return `<div class="tk ${t.r} ${used?'used':''} ${canUndo?'just':''}" style="--tc:${COL[t.r]}" data-tk-id="${esc(t.id)}">
       <div class="top"><div class="stub"><span>${stars(t.r)}</span><b>${t.r}</b></div>
         <div class="info"><span class="t">スクリーンタイム延長券</span><span class="m">${bigHTML(t.min)}</span><span class="d">${md(t.got)} にゲット</span></div></div>
-      ${used ? `<span class="stamp" aria-hidden="true">使用済み</span>` : ''}
+      ${used ? `<span class="stamp" aria-hidden="true">${t.ex?'交換済み':'使用済み'}</span>` : ''}
       <div class="foot">${used
-        ? `<span class="usedat">${mdhm(t.used)} に使ったよ</span>${canUndo?`<button type="button" class="undo" data-tk-undo="${esc(t.id)}">まちがえた！もどす</button>`:''}`
+        ? `<span class="usedat">${mdhm(t.used)} に${t.ex?'そうびと交換したよ':'使ったよ'}</span>${canUndo?`<button type="button" class="undo" data-tk-undo="${esc(t.id)}">まちがえた！もどす</button>`:''}`
         : `<div class="tk-slide" data-tk-slide="${esc(t.id)}"><div class="fill"></div><span class="lbl">スライドして使う ≫</span>
             <button type="button" class="thumb" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${label(t.min)}の延長券を使う（右へスライド）">▶</button></div>`}
       </div></div>`;
@@ -183,8 +183,8 @@
 
   function reportLine(S){
     const a = list(S); if (!a.length) return '';
-    const un = a.filter(t=>!t.used), today = dayOf(Date.now()), ut = a.filter(t=>t.used && dayOf(t.used)===today);
-    return `延長券：未使用 ${un.length}枚（${total(un)}）` + (ut.length ? `、今日使った ${ut.length}枚（${total(ut)}）` : '');
+    const un = a.filter(t=>!t.used), today = dayOf(Date.now()), ut = a.filter(t=>t.used && !t.ex && dayOf(t.used)===today), ux = a.filter(t=>t.ex && dayOf(t.used)===today);
+    return `延長券：未使用 ${un.length}枚（${total(un)}）` + (ut.length ? `、今日使った ${ut.length}枚（${total(ut)}）` : '') + (ux.length ? `、今日そうびと交換 ${ux.length}枚` : '');
   }
 
   /* ---------- 使う・もどす ---------- */
@@ -292,7 +292,7 @@
   }
   function parentForm(){
     const S = app.get(), c = cfg(S);
-    const used = list(S).filter(t=>t.used).sort((x,y)=>y.used-x.used).slice(0, 20);
+    const used = list(S).filter(t=>t.used && !t.ex).sort((x,y)=>y.used-x.used).slice(0, 20);
     const o = overlay(`<h2>延長券の設定（おうちの人）</h2>
       <form id="tk-cf" style="display:flex;flex-direction:column;gap:12px">
       <label><span>ガチャで延長券を出す</span><input type="checkbox" id="tk-on" ${c.on?'checked':''}></label>

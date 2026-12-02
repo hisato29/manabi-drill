@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="mobile.css">
 <script type="module" src="cloud.js" data-keys="mainichi-drill-g4"></script>
 <script src="tickets.js"></script>
+<script src="gear.js"></script>
 </head>
 <body>
 <title>まいにちドリル 4年</title>
@@ -221,6 +222,7 @@ td.num,th.num{text-align:right}
 @keyframes spin{to{transform:rotate(360deg)}}
 .reveal{position:relative;background:var(--card);border-radius:20px;border:5px solid var(--rc);padding:20px 22px;width:min(360px,100%);display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;animation:boing .55s cubic-bezier(.2,1.8,.4,1)}
 .reveal .rar{font-weight:900;font-size:22px;letter-spacing:.08em;color:var(--rc)}
+.reveal .rar.UR{background:linear-gradient(90deg,#fff3c0,#ff3d5a,#ffd23a,#ff3d5a);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px #ff3d5a)}
 .reveal .rar.SSR{background:linear-gradient(90deg,#ff5e5e,#ffb84d,#3fbf6b,#3a9ad9,#a45eff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .reveal h3{font-size:24px;font-weight:900}
 .reveal p{margin:0;font-size:14px;color:var(--muted)}
@@ -678,7 +680,7 @@ function renderTop(){
     <span class="stat">はなまる <b class="num">${S.totalOk}</b></span>
     <span class="stat" id="coinStat"><span class="coin"></span><b class="num">${S.coins}</b></span>`;
   const n = S.mistakes.length;
-  const tabs = [['home','ホーム'],['notebook',`まちがいノート${n?`<span class="badge num">${n}</span>`:''}`],['gacha',`ガチャ・ずかん${S.coins>=10?'<span class="badge num">!</span>':''}`],['record','おうちの人へ'],['settings','せってい']];
+  const tabs = [['home','ホーム'],['notebook',`まちがいノート${n?`<span class="badge num">${n}</span>`:''}`],['gacha',`ガチャ・そうび${S.coins>=10?'<span class="badge num">!</span>':''}`],['record','おうちの人へ'],['settings','せってい']];
   $('#tabs').innerHTML = tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" ${view===k||(view==='quiz'&&k==='home')||(view==='result'&&k==='home')?'aria-current="page"':''}>${l}</button>`).join('');
 }
 function render(){ renderTop(); ({home:renderHome,quiz:renderQuiz,result:renderResult,notebook:renderNotebook,record:renderRecord,settings:renderSettings,gacha:renderGacha})[view](); }
@@ -881,6 +883,7 @@ function reportText(){
     `まちがいノート：${S.mistakes.length}問（これまでに${S.cleared}問克服）`];
   if (S.plan && S.plan.day===today && S.plan.ai && S.plan.parentNote) lines.push(`今日の問題のねらい：${S.plan.parentNote}`);
   if (Tickets.reportLine(S)) lines.push(Tickets.reportLine(S));
+  lines.push(Gear.reportLine(S));
   return lines.join('\n');
 }
 function renderRecord(){
@@ -958,50 +961,10 @@ function sendReport(s, score, allDone){
 /* =========================================================
    コイン・レベルアップ・ガチャ（中1版と同じルール）
    正解+1（5コンボ以上+2）／メニュー完了+10／まちがい克服+3／単元★3つ+20／レベルアップ+10／ログイン+3
-   1回10コイン・10連90コイン／N60 R28 SR10 SSR2／200回以内にSSR確定（2026-12-02 hisato指定：10連のSR確定なし）
+   1回10コイン・10連90コイン／N59.9 R28 SR10 SSR2 UR0.1／200回以内にSSR確定（URは天井なし）（2026-12-02 hisato指定：10連のSR確定なし）
    ========================================================= */
-const RAR = {N:{c:'#5b8fc7',label:'N',back:2},R:{c:'#3fa86a',label:'R',back:4},SR:{c:'#d9a21b',label:'SR',back:8},SSR:{c:'#c04fd6',label:'SSR',back:20}};
-const MON = `n01|イチゴロ|N|1|数字の1から生まれた。いつもいちばん前にならびたい。
-n02|ゼロリン|N|0|からっぽに見えて、位どりの大事な役目をもっている。
-n03|タシザン|N|＋|なかまをどんどん集めてくる。にぎやかなのが好き。
-n04|ヒキザン|N|－|よぶんな物を、そっとへらしてくれる。
-n05|カケルン|N|×|同じものをいくつも作れる。九九は全部言える。
-n06|ワルリン|N|÷|みんなに同じ数ずつ分けるのが大好き。
-n07|マルポン|N|○|正解の音を聞くと、うれしくてころがる。
-n08|サンカクン|N|△|角が3つ。三角じょうぎの親せき。
-n09|シカクマ|N|□|4つの角がぜんぶ直角。まじめな性格。
-n10|センチョ|N|cm|長さをはかるのが得意。しっぽは15cm。
-n11|グラムン|N|g|重さにびんかん。1円玉は1gだと知っている。
-n12|エンピッツ|N|筆|毎日ノートに字を書いて、どんどん短くなる。
-n13|ケシゴン|N|消|まちがいを消して、やり直しをおうえんする。
-n14|ヒラガナコ|N|あ|ひらがなの国から来た。やさしい字が好き。
-n15|カタカナコ|N|ア|カタカナの国から来た。ヒラガナコのふたご。
-n16|トケイヌ|N|時|時間をきっちり守る。おやつは3時。
-r01|ショウスウガメ|R|0.1|せなかの小数点が自まん。0.1ずつ進む。
-r02|ブンスウドリ|R|分|1つのものを同じ大きさに分けて考える。
-r03|ブンドキツネ|R|°|しっぽが分度器。角の大きさを一目で当てる。
-r04|コンパスネーク|R|◎|体をくるりと回して、きれいな円をかく。
-r05|ヘイコウサウルス|R|∥|2本のツノは、どこまでのびても交わらない。
-r06|スイチョクン|R|⊥|直角に交わるのが好き。ポーズはいつもL字。
-r07|ガイスウパンダ|R|≒|だいたいの数で考えるのがじょうず。
-r08|メンセキング|R|m²|広さをはかる王様。口ぐせは「たて×横」。
-r09|カンジタヌキ|R|漢|漢字にばけて遊ぶ。読みをまちがえるとばれる。
-r10|ブシュリス|R|部|部首を集めて、どんぐりのようにしまっている。
-r11|ツナギコトリ|R|接|「だから」「しかし」と、文と文をつなぐ歌を歌う。
-r12|コトワザル|R|猿|さるも木から落ちる…けど、また登る。
-s01|オクノトリ|SR|億|大空を一億回はばたいて、ここまで来た。
-s02|ヒッサンドラゴン|SR|筆算|たてる・かける・ひく・おろすの4つの技を使う。
-s03|リッタイゴーレム|SR|立|面が6つ、辺が12本、頂点が8つの体をもつ。
-s04|カンヨウセンニン|SR|仙|舌を巻くほど言葉にくわしい仙人。
-s05|ジテンフクロウ|SR|辞|夜通し辞典を読んでいる。どんな言葉も知っている。
-s06|カッコマジン|SR|( )|かっこの中を先に計算させる、ふしぎな力をもつ。
-s07|シシャゴニュウオウ|SR|5|5以上は切り上げる、勇気の王。
-s08|アンザンニンジャ|SR|忍|暗算の速さは目にも止まらない。
-x01|ハナマルフェニックス|SSR|花|毎日がんばる子のところに現れる、はなまるの不死鳥。
-x02|チョウリュウ|SSR|兆|一兆の星を守るといわれる竜。
-x03|テンサイユニコーン|SSR|才|まちがいから学ぶほど、ツノが明るく光る。
-x04|モジノセイレイ|SSR|文|すべての文字に命をふきこむ精霊。`.split('\n').map(l=>{const [id,name,r,sym,desc]=l.split('|');return {id,name,r,sym,desc};});
-const MONK = Object.fromEntries(MON.map(m=>[m.id,m]));
+const RAR = {N:{c:'#5b8fc7',label:'N',back:2},R:{c:'#3fa86a',label:'R',back:4},SR:{c:'#d9a21b',label:'SR',back:8},SSR:{c:'#c04fd6',label:'SSR',back:20},UR:{c:'#ff3d5a',label:'UR',back:40}};
+// ガチャの景品は gear.js の「そうび」（小4・中1共通）。monSVG はライバル（ドヤゴン）の絵に使う
 
 function hashStr(t){ let h=2166136261; for (const c of t){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
 function rng(a){ return ()=>{ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
@@ -1047,15 +1010,14 @@ const PITY = 200;   // 天井：この回数以内にSSRが必ず出る
 function drawOne(forceSR){
   let r;
   if (S.pity>=PITY-1) r='SSR';
-  else { const x=Math.random()*100; r = x<2?'SSR':x<12?'SR':x<40?'R':'N'; }
+  else { const x=Math.random()*100; r = x<0.1?'UR':x<2.1?'SSR':x<12.1?'SR':x<40.1?'R':'N'; }   // UR 0.1%（天井なし） SSR 2% SR 10% R 28% N 59.9%
   if (forceSR && (r==='N'||r==='R')) r = Math.random()<.17?'SSR':'SR';
   S.pity = r==='SSR' ? 0 : S.pity+1;
   const t = Tickets.roll(S, r);   // 景品がスクリーンタイム延長券になることがある
   if (t){ S.pulls++; return {m:{id:'ticket', r, name:'延長券'}, t, isNew:false, back:0}; }
-  const m = pick(MON.filter(x=>x.r===r)); const isNew = !S.owned[m.id];
-  S.owned[m.id] = (S.owned[m.id]||0)+1; S.pulls++;
-  let back=0; if (!isNew){ back=RAR[r].back; S.coins+=back; }
-  return {m,isNew,back};
+  Gear.migrate(S);
+  const {g,isNew,back} = Gear.draw(S, r); S.pulls++;   // だぶりのコイン返しは Gear.draw の中で済んでいる
+  return {m:{id:g.id, r, name:g.name, desc:g.desc, g}, isNew, back};
 }
 function pull(n){
   const cost = n===10?90:10; if (S.coins<cost) return;
@@ -1066,13 +1028,13 @@ function pull(n){
   setTimeout(()=>showPull(res, n), 500);
 }
 function showPull(res, n){
-  const best = res.reduce((a,b)=>['N','R','SR','SSR'].indexOf(b.m.r)>['N','R','SR','SSR'].indexOf(a.m.r)?b:a);
+  const best = res.reduce((a,b)=>['N','R','SR','SSR','UR'].indexOf(b.m.r)>['N','R','SR','SSR','UR'].indexOf(a.m.r)?b:a);
   const br = best.m.r;
   // カプセルの色でレア度を予告（SSRはときどき金から虹に「昇格」）
   const promote = br==='SSR' && Math.random()<.5;
-  const col = br==='SSR' ? (promote?RAR.SR.c:'rainbow') : br==='SR' ? RAR.SR.c : pick(['#5b8fc7','#3fa86a','#e0457b','#4fb3c9']);
+  const col = br==='SSR'||br==='UR' ? (promote?RAR.SR.c:'rainbow') : br==='SR' ? RAR.SR.c : pick(['#5b8fc7','#3fa86a','#e0457b','#4fb3c9']);
   const fx=document.createElement('div'); fx.className='fx'; fx.setAttribute('role','dialog'); fx.setAttribute('aria-label','ガチャのけっか');
-  fx.innerHTML=`<div class="stage"><div class="capsule ${col==='rainbow'?'rainbow':''} ${br==='SR'||br==='SSR'?'glow':''}" style="--c1:${col==='rainbow'?'#fff25e':col}"></div><div class="tap">タップでスキップ</div></div>`;
+  fx.innerHTML=`<div class="stage"><div class="capsule ${col==='rainbow'?'rainbow':''} ${br==='SR'||br==='SSR'||br==='UR'?'glow':''}" style="--c1:${col==='rainbow'?'#fff25e':col}"></div><div class="tap">タップでスキップ</div></div>`;
   document.body.appendChild(fx); ticks(6);
   let done=false;
   const promoteT = promote ? setTimeout(()=>{ const c=fx.querySelector('.capsule'); if(c){ c.classList.add('rainbow'); c.style.setProperty('--c1','#fff25e'); if(S.sound){ tone(880,0,.15,'square',.06); tone(1320,.12,.3,'square',.06);} } },1500) : null;
@@ -1081,18 +1043,18 @@ function showPull(res, n){
     const st=fx.querySelector('.stage');
     let inner;
     if (n===1 && res[0].t){ const {m,t}=res[0];
-      inner = `<div class="reveal" style="--rc:${RAR[m.r].c};--tk-hole:var(--card)"><span class="new">延長券！</span><span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR'].indexOf(m.r)+1)} ${m.r}</span>${Tickets.badge(t)}<h3>スクリーンタイム延長券</h3><p>${t.min<0?'その日は時間を気にせず遊べる <b>無制限</b> の券。':`ゲームや動画の時間を <b>${Tickets.label(t.min)}</b> のばせる券。`}使うときは「ガチャ・ずかん」の下の券をスライドしてね。</p>
+      inner = `<div class="reveal" style="--rc:${RAR[m.r].c};--tk-hole:var(--card)"><span class="new">延長券！</span><span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR','UR'].indexOf(m.r)+1)} ${m.r}</span>${Tickets.badge(t)}<h3>スクリーンタイム延長券</h3><p>${t.min<0?'その日は時間を気にせず遊べる <b>無制限</b> の券。':`ゲームや動画の時間を <b>${Tickets.label(t.min)}</b> のばせる券。`}使うときは「ガチャ・そうび」の下の券をスライドしてね。</p>
         <div class="actions" style="justify-content:center;margin-top:6px">${S.coins>=10?'<button class="go" data-fx="again1">もう1回（10コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div>`;
     } else if (n===1){ const {m,isNew,back}=res[0];
-      inner = `<div class="reveal" style="--rc:${RAR[m.r].c}">${isNew?'<span class="new">NEW!</span>':''}<span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR'].indexOf(m.r)+1)} ${m.r}</span>${monSVG(m,true,150)}<h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p>${isNew?'':`<span class="dup">もう持っているので <span class="coin"></span> ${back}コイン に交かんしたよ</span>`}
+      inner = `<div class="reveal" style="--rc:${RAR[m.r].c}">${isNew?'<span class="new">NEW!</span>':''}<span class="rar ${m.r}">${'★'.repeat(['N','R','SR','SSR','UR'].indexOf(m.r)+1)} ${m.r}</span>${Gear.svg(m.g,150)}<h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p><p><b>${Gear.SLOTS.find(x=>x.k===m.g.s).name}</b>・つよさ +${m.g.pw}${S.equip[m.g.s]===m.id?'（そうびしたよ！）':''}</p>${isNew?'':`<span class="dup">もう持っているので強化！ <span class="coin"></span> ${back}コイン ももらったよ</span>`}
         <div class="actions" style="justify-content:center;margin-top:6px">${S.coins>=10?'<button class="go" data-fx="again1">もう1回（10コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div>`;
     } else {
-      inner = `<div style="display:flex;flex-direction:column;gap:12px;align-items:center;position:relative"><div class="tenlist">${res.map((x,i)=>`<div class="cell" style="--rc:${RAR[x.m.r].c};animation-delay:${i*.08}s">${x.isNew?'<span class="nw">NEW</span>':''}${x.t?Tickets.mini(x.t):monSVG(x.m,true,64)}<span>${x.m.r}</span></div>`).join('')}</div>
-        <div class="reveal" style="--rc:${RAR[br].c};width:min(520px,100%);padding:12px"><p>${res.filter(x=>x.isNew).length}種類が新しく図鑑に入ったよ！${res.some(x=>x.t)?` 延長券 ${res.filter(x=>x.t).length}枚（${Tickets.total(res.filter(x=>x.t).map(x=>x.t))}）ゲット！`:''}${res.some(x=>x.back)?` だぶりは <span class="coin"></span> ${res.reduce((a,x)=>a+x.back,0)}コイン に交かん。`:''}</p>
+      inner = `<div style="display:flex;flex-direction:column;gap:12px;align-items:center;position:relative"><div class="tenlist">${res.map((x,i)=>`<div class="cell" style="--rc:${RAR[x.m.r].c};animation-delay:${i*.08}s">${x.isNew?'<span class="nw">NEW</span>':''}${x.t?Tickets.mini(x.t):Gear.svg(x.m.g,64)}<span>${x.m.r}</span></div>`).join('')}</div>
+        <div class="reveal" style="--rc:${RAR[br].c};width:min(520px,100%);padding:12px"><p>新しいそうびが ${res.filter(x=>x.isNew).length}種類！${res.some(x=>x.t)?` 延長券 ${res.filter(x=>x.t).length}枚（${Tickets.total(res.filter(x=>x.t).map(x=>x.t))}）ゲット！`:''}${res.some(x=>x.back)?` だぶりは強化＋ <span class="coin"></span> ${res.reduce((a,x)=>a+x.back,0)}コイン。`:''}</p>
         <div class="actions" style="justify-content:center">${S.coins>=90?'<button class="go" data-fx="again10">もう10連（90コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div></div>`;
     }
-    st.innerHTML = `${br==='SSR'?'<div class="rays rainbow"></div>':br==='SR'?'<div class="rays"></div>':''}<div class="burst" style="--c1:${rc}"></div>${inner}`;
-    fanfare({N:0,R:1,SR:2,SSR:3}[br]); if (br==='SSR') confetti();
+    st.innerHTML = `${br==='SSR'||br==='UR'?'<div class="rays rainbow"></div>':br==='SR'?'<div class="rays"></div>':''}<div class="burst" style="--c1:${rc}"></div>${inner}`;
+    fanfare({N:0,R:1,SR:2,SSR:3,UR:3}[br]); if (br==='SSR'||br==='UR') confetti();
     const f=fx.querySelector('.go'); if(f) f.focus();
   };
   const timer=setTimeout(open, promote?2600:2000);
@@ -1100,28 +1062,23 @@ function showPull(res, n){
   fx.addEventListener('keydown', e=>{ if(e.key==='Escape'){ fx.remove(); render(); } });
 }
 function renderGacha(){
-  const own=Object.keys(S.owned).length, cnt={N:0,R:0,SR:0,SSR:0}, tot={N:0,R:0,SR:0,SSR:0};
-  MON.forEach(m=>{ tot[m.r]++; if(S.owned[m.id]) cnt[m.r]++; });
+  Gear.migrate(S);
   const balls=['#5b8fc7','#3fa86a','#e0457b','#d9a21b','#4fb3c9','#c04fd6','#5b8fc7','#3fa86a','#e0457b','#d9a21b','#4fb3c9'];
   const pos=[[20,120],[62,130],[104,124],[146,132],[30,82],[72,92],[114,86],[156,94],[46,46],[96,52],[136,44]];
   $('#main').innerHTML = `<div style="display:flex;flex-direction:column;gap:18px">
     <section class="card gacha-top">
       <div class="machine" aria-hidden="true"><div class="dome">${pos.map((p,i)=>`<i style="left:${p[0]}px;top:${p[1]}px;--cc:${balls[i]}"></i>`).join('')}</div><div class="base"><div class="slot"></div><div class="handle"></div></div></div>
       <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
-        <h2 style="font-size:22px">まなびモンスター ガチャ</h2>
+        <h2 style="font-size:22px">そうびガチャ</h2>
         <div class="wallet"><span class="coin big"></span><span class="num">${S.coins}</span><span style="font-size:16px">コイン</span></div>
         <div class="actions"><button class="go" data-act="pull1" ${S.coins<10?'disabled':''}>1回まわす（10コイン）</button><button class="go" data-act="pull10" ${S.coins<90?'disabled':''} style="background:var(--red);box-shadow:0 3px 0 color-mix(in srgb,var(--red) 60%,#000)">10連（90コイン）</button></div>
         <div class="pity">${S.pity>=PITY-1?'<b style="color:var(--red)">次はSSR確定！</b>':`あと${PITY-S.pity}回以内にSSRが必ず出る`}</div>
-        <div class="rates">出る確率：N 60%・R 28%・SR 10%・SSR 2%｜だぶりはコインにもどる（N 2・R 4・SR 8・SSR 20）${Tickets.rateText(S)?'｜'+Tickets.rateText(S):''}</div>
+        <div class="rates">出る確率：N 59.9%・R 28%・SR 10%・SSR 2%・UR 0.1%（URは天井なし）｜だぶりはコインにもどる（N 2・R 4・SR 8・SSR 20・UR 40）${Tickets.rateText(S)?'｜'+Tickets.rateText(S):''}</div>
         <div class="small muted">コインのもらい方：1問正解 +1（5れんぞく以上 +2）、メニュー完了 +10、まちがい克服 +3、単元で★3つ +20、レベルアップ +10、その日はじめて開く +3、今日の目標時間を達成 +10、正解の8%でラッキー +5</div>
       </div>
     </section>
     <div class="card">${Tickets.section(S)}</div>
-    <section style="display:flex;flex-direction:column;gap:10px">
-      <div class="sec-h"><h2>ずかん　<span class="num">${own}</span> / ${MON.length}</h2><span class="small muted num">N ${cnt.N}/${tot.N}・R ${cnt.R}/${tot.R}・SR ${cnt.SR}/${tot.SR}・SSR ${cnt.SSR}/${tot.SSR}</span></div>
-      <div class="zkbar"><i style="width:${own/MON.length*100}%"></i></div>
-      <div class="zukan">${MON.map(m=>{ const o=S.owned[m.id]; return `<div class="zk ${o?'own':''}" style="--rc:${RAR[m.r].c}">${monSVG(m,!!o,84)}<span class="r">${m.r}</span><b>${o?esc(m.name):'？？？'}</b>${o?`<span class="muted num">×${o}</span>`:''}</div>`; }).join('')}</div>
-    </section></div>`;
+    <div class="card">${Gear.section(S)}</div></div>`;
 }
 
 
@@ -1202,6 +1159,8 @@ document.addEventListener('change', e=>{
 
 (function login(){ const t=dayKey(); if (S.loginDay!==t){ const first=!S.loginDay; S.loginDay=t; addCoins(first?20:3); save(); setTimeout(()=>toast(first?'ようこそ！はじめてのプレゼント <span class="coin"></span>+20':'ログインボーナス <span class="coin"></span>+3','gold'),600); } })();
 Tickets.init({get:()=>S, save, toast:t=>toast(esc(t))});
+Gear.init({get:()=>S, save, toast:t=>toast(esc(t)), render:()=>{ if (view==='gacha') render(); }, fanfare:()=>{ fanfare(3); confetti(); }});
+if (Gear.migrate(S)) save();
 render();
 </script>
 
