@@ -146,18 +146,21 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
   /* ---------- ボス ---------- */
   // hp・atk・def は「小4のペース（1日20問正解）で、1体目は1〜2週間・5体目は3〜4か月・10体目は1年半くらい、勉強とそうびを整えてやっと勝てる」くらいに調整（かなりむずかしめ）。中1は問題数が多いぶん早く強くなる。tk はたおしたときに出る延長券のレア度
   const BOSSES = [
-    {id:'b1', name:'ダークウーズ',       kind:'ooze',    hp:190, atk:78, def:54,   c:'#2f8a7a', eye:'#ffe03a', tk:'N',  says:'グジュル…おまえの集中力、とかしてやる…'},
-    {id:'b2', name:'ゴブリンウォーリア', kind:'goblin',  hp:260, atk:100, def:72,  c:'#5a7a3a', eye:'#ffb020', tk:'N',  says:'見直し？ そんなもの、いらねえよ！'},
-    {id:'b3', name:'ファントム',         kind:'ghost',   hp:420, atk:156, def:116, c:'#5a5ab8', eye:'#7ae0ff', tk:'N',  says:'忘れろ…覚えたことを、すべて…'},
-    {id:'b4', name:'ガーゴイル',         kind:'gargoyle',hp:650, atk:240, def:180, c:'#5c5e6e', eye:'#ff4a3a', tk:'R',  says:'遊んでいれば、時間などすぐに過ぎる。'},
-    {id:'b5', name:'アイアンゴーレム',   kind:'golem',   hp:750, atk:276, def:210, c:'#6a6258', eye:'#3ad8ff', tk:'R',  says:'アシタデイイ…アシタデ…'},
-    {id:'b6', name:'ワイバーン',         kind:'dragon',  hp:880, atk:322, def:248, c:'#2f6a4a', eye:'#ffd23a', tk:'R',  says:'宿題の山に、うもれるがいい！'},
-    {id:'b7', name:'キマイラ',           kind:'chimera', hp:1090,atk:388, def:304, c:'#8a5a2a', eye:'#ff5a2a', tk:'SR', says:'ひっかけ問題、見ぬけるかな？'},
-    {id:'b8', name:'デスナイト',         kind:'knight',  hp:1290,atk:458, def:360, c:'#3a3a6a', eye:'#b06aff', tk:'SR', says:'おまえのやる気、この剣で断ち切る。'},
-    {id:'b9', name:'ヘルドラゴン',       kind:'hell',    hp:1460,atk:516, def:406, c:'#7a1a24', eye:'#ff7a1a', tk:'SR', says:'制限時間は、あと1分だ…！'},
-    {id:'b10',name:'魔王ゼノヴァ',       kind:'lord',    hp:1730,atk:608, def:480, c:'#3a1a5a', eye:'#ff2a6a', tk:'SSR',says:'すべての学びを、闇にしずめてやろう。'},
+    {id:'b1', name:'ダークウーズ',       kind:'ooze',    hp:270, atk:78, def:54,   c:'#2f8a7a', eye:'#ffe03a', wk:'f', rs:'i', tk:'N',  says:'グジュル…おまえの集中力、とかしてやる…'},
+    {id:'b2', name:'ゴブリンウォーリア', kind:'goblin',  hp:360, atk:100, def:72,  c:'#5a7a3a', eye:'#ffb020', wk:'g', rs:'f', tk:'N',  says:'見直し？ そんなもの、いらねえよ！'},
+    {id:'b3', name:'ファントム',         kind:'ghost',   hp:590, atk:156, def:116, c:'#5a5ab8', eye:'#7ae0ff', wk:'f', rs:'g', tk:'N',  says:'忘れろ…覚えたことを、すべて…'},
+    {id:'b4', name:'ガーゴイル',         kind:'gargoyle',hp:910, atk:240, def:180, c:'#5c5e6e', eye:'#ff4a3a', wk:'t', rs:'g', tk:'R',  says:'遊んでいれば、時間などすぐに過ぎる。'},
+    {id:'b5', name:'アイアンゴーレム',   kind:'golem',   hp:1050, atk:276, def:210, c:'#6a6258', eye:'#3ad8ff', wk:'t', rs:'f', tk:'R',  says:'アシタデイイ…アシタデ…'},
+    {id:'b6', name:'ワイバーン',         kind:'dragon',  hp:1230, atk:322, def:248, c:'#2f6a4a', eye:'#ffd23a', wk:'i', rs:'f', tk:'R',  says:'宿題の山に、うもれるがいい！'},
+    {id:'b7', name:'キマイラ',           kind:'chimera', hp:1530,atk:388, def:304, c:'#8a5a2a', eye:'#ff5a2a', wk:'g', rs:'t', tk:'SR', says:'ひっかけ問題、見ぬけるかな？'},
+    {id:'b8', name:'デスナイト',         kind:'knight',  hp:1810,atk:458, def:360, c:'#3a3a6a', eye:'#b06aff', wk:'f', rs:'i', tk:'SR', says:'おまえのやる気、この剣で断ち切る。'},
+    {id:'b9', name:'ヘルドラゴン',       kind:'hell',    hp:2040,atk:516, def:406, c:'#7a1a24', eye:'#ff7a1a', wk:'i', rs:'f', tk:'SR', says:'制限時間は、あと1分だ…！'},
+    {id:'b10',name:'魔王ゼノヴァ',       kind:'lord',    hp:2420,atk:608, def:480, c:'#3a1a5a', eye:'#ff2a6a', wk:'t', rs:'i', tk:'SSR',says:'すべての学びを、闇にしずめてやろう。'},
   ];
   const BOSS_TRIES = 3;        // 1日に挑戦できる回数
+  // 属性：武器の属性がボスの弱点（wk）なら与えるダメージ1.5倍、耐性（rs）なら0.5倍。
+  // HPは属性を入れたときに1.4倍にした（弱点をつけば前より少し楽、つかないと前よりむずかしい）
+  const WEAK = 1.5, RESIST = 0.5;
   const BOSS_TK_PCT = 5;       // 勝ったときに延長券が出る確率（%）。1日1枚まで
 
   let app = {get:()=>({}), save:()=>{}, toast:()=>{}, render:()=>{}, coins:()=>{}};
@@ -228,7 +231,7 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
     let hp  = 100 + lv*20 + p('b')*3;
     const sb = setBonus(S);
     if (sb){ const k = 1 + sb.pct/100; atk = Math.round(atk*k); def = Math.round(def*k); hp = Math.round(hp*k); }
-    return {lv, atk, def, hp, sb, total: Math.round(atk + def + hp/5)};
+    return {lv, atk, def, hp, sb, ae: eq('w') ? eq('w').e : null, total: Math.round(atk + def + hp/5)};
   }
 
   /* ---------- 絵（ファンタジーRPG風：金属の質感・光る宝石・属性の色） ---------- */
@@ -396,13 +399,15 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
   }
 
   /* ---------- ボス戦 ---------- */
+  const elemMul = (h, bo) => h.ae && h.ae===bo.wk ? WEAK : h.ae && h.ae===bo.rs ? RESIST : 1;
   function sim(h, bo, rnd){
     rnd = rnd || Math.random;
+    const em = elemMul(h, bo);
     let hh = h.hp, bh = bo.hp; const log = [];
     for (let t=0; t<30; t++){
       const crit = rnd() < .1;
-      let dmg = Math.max(1, Math.round((h.atk - bo.def*0.5) * (0.85 + rnd()*0.3) * (crit?1.6:1)));
-      bh = Math.max(0, bh - dmg); log.push({who:'h', dmg, crit, hh, bh});
+      let dmg = Math.max(1, Math.round((h.atk - bo.def*0.5) * (0.85 + rnd()*0.3) * (crit?1.6:1) * em));
+      bh = Math.max(0, bh - dmg); log.push({who:'h', dmg, crit, em, hh, bh});
       if (!bh) return {win:true, log};
       const bc = rnd() < .08;
       const bd = Math.max(1, Math.round((bo.atk - h.def*0.5) * (0.85 + rnd()*0.3) * (bc?1.6:1)));
@@ -456,7 +461,7 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
       $('#gr-hh').style.width = (e.hh/h.hp*100)+'%'; $('#gr-bh').style.width = (e.bh/bo.hp*100)+'%';
       $('#gr-hn').textContent = `${e.hh}/${h.hp}`; $('#gr-bn').textContent = `${e.bh}/${bo.hp}`;
       const f = e.who==='h' ? $('#gr-bf') : $('#gr-hf'); f.classList.remove('hit'); void f.offsetWidth; f.classList.add('hit');
-      const p = document.createElement('div'); p.textContent = (e.who==='h' ? 'あなたのこうげき！ ' : `${bo.name}のこうげき！ `) + (e.crit?'かいしんの一撃！ ':'') + e.dmg + 'ダメージ';
+      const p = document.createElement('div'); p.textContent = (e.who==='h' ? 'あなたのこうげき！ ' : `${bo.name}のこうげき！ `) + (e.crit?'かいしんの一撃！ ':'') + (e.em>1?'こうかはばつぐんだ！ ':e.em<1?'こうかはいまひとつ… ':'') + e.dmg + 'ダメージ';
       if (e.who==='b') p.className = 'b';
       const lg = $('#gr-log'); lg.prepend(p); while (lg.children.length > 4) lg.lastChild.remove();
       timer = setTimeout(step, fast ? 60 : (e.crit ? 650 : 420));
@@ -519,6 +524,7 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
 .gr-btn{font:inherit;font-weight:900;font-size:13px;letter-spacing:.1em;border-radius:4px;padding:7px 16px;border:1px solid #ffb0a0;background:linear-gradient(180deg,#d83a3a,#7a1010);color:#fff;cursor:pointer;box-shadow:0 0 10px rgba(255,80,60,.4)}
 .gr-btn:disabled{background:#3a3f50;border-color:#5a6070;box-shadow:none;color:#9aa;cursor:not-allowed}
 .gr-chance{font-weight:900;color:#f3e3b0}
+.gr-el{font-size:11px}.gr-el i{font-style:normal;font-weight:900;color:#05070c;background:var(--ec);border-radius:3px;padding:0 5px}
 #gr-ov{position:fixed;inset:0;z-index:80;background:radial-gradient(circle at 50% 40%,rgba(40,10,30,.9),rgba(2,3,8,.96));display:grid;place-items:center;padding:12px;overflow-y:auto}
 #gr-bt{width:min(600px,100%);box-sizing:border-box;color:#f4f1ff;display:flex;flex-direction:column;gap:10px;position:relative}
 .gr-arena{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:6px;padding:12px;border-radius:10px;background:linear-gradient(180deg,#1a1430 0%,#2a1e3a 55%,#120c1a 56%,#0a0810 100%);border:2px solid var(--gline,#c8d0e8);box-shadow:0 0 0 2px #05070c}
@@ -564,10 +570,10 @@ a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられ�
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>ボスと戦う</h3>
-        <p class="gr-muted" style="margin:0">ボスはとても強い！ たくさん勉強してレベルを上げ、そうびを整えてから挑もう。きょう挑戦できるのは <b>あと${left}回</b>（1日${BOSS_TRIES}回）。勝つとコイン、ごくまれに（${BOSS_TK_PCT}%・1日1枚まで）スクリーンタイム延長券が出るよ。</p>
+        <p class="gr-muted" style="margin:0">ボスはとても強い！ たくさん勉強してレベルを上げ、そうびを整えてから挑もう。きょう挑戦できるのは <b>あと${left}回</b>（1日${BOSS_TRIES}回）。ボスには弱点の属性がある！ 武器の属性が弱点ならダメージ1.5倍、耐性なら半分。相手に合わせて武器をつけかえよう。勝つとコイン、ごくまれに（${BOSS_TK_PCT}%・1日1枚まで）スクリーンタイム延長券が出るよ。</p>
         <div class="gr-boss">${BOSSES.map((bo,i)=>{ const un=unlocked(S,i), bt=S.boss.beat[bo.id]; const wr=un?winRate(h,bo):0;
           const ch = wr>=.9?'楽勝':wr>=.6?'勝てそう':wr>=.3?'五分五分':wr>0?'きびしい':'今はむり';
-          return `<div class="gr-bo ${un?'':'lock'} ${bt?'beat':''}">${un?bossSVG(bo,80):`<svg viewBox="0 0 200 200" width="80" height="80"><text x="100" y="135" text-anchor="middle" font-size="110" fill="currentColor" opacity=".35">？</text></svg>`}<b>${i+1}. ${un?esc(bo.name):'？？？'}</b>${un?`<span>HP ${bo.hp}・こうげき ${bo.atk}・まもり ${bo.def}</span><span class="gr-chance">勝てる見こみ：${ch}</span>${bt?`<span>たおした回数 ${bt}</span>`:''}<button class="gr-btn" data-gr-fight="${i}" ${left>0?'':'disabled'}>${left>0?'たたかう':'また明日'}</button>`:'<span>前のボスをたおすと出てくる</span>'}</div>`; }).join('')}</div>
+          return `<div class="gr-bo ${un?'':'lock'} ${bt?'beat':''}">${un?bossSVG(bo,80):`<svg viewBox="0 0 200 200" width="80" height="80"><text x="100" y="135" text-anchor="middle" font-size="110" fill="currentColor" opacity=".35">？</text></svg>`}<b>${i+1}. ${un?esc(bo.name):'？？？'}</b>${un?`<span>HP ${bo.hp}・こうげき ${bo.atk}・まもり ${bo.def}</span><span class="gr-el">弱点 <i style="--ec:${EK[bo.wk].c}">${EK[bo.wk].name}</i>　耐性 <i style="--ec:${EK[bo.rs].c}">${EK[bo.rs].name}</i></span>${h.ae?`<span class="gr-el">いまの武器：<i style="--ec:${EK[h.ae].c}">${EK[h.ae].name}</i> ${h.ae===bo.wk?'→ ダメージ1.5倍！':h.ae===bo.rs?'→ ダメージ半分…':''}</span>`:''}<span class="gr-chance">勝てる見こみ：${ch}</span>${bt?`<span>たおした回数 ${bt}</span>`:''}<button class="gr-btn" data-gr-fight="${i}" ${left>0?'':'disabled'}>${left>0?'たたかう':'また明日'}</button>`:'<span>前のボスをたおすと出てくる</span>'}</div>`; }).join('')}</div>
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>そうび　<span class="num">${own}</span> / ${LIST.length}</h3>
