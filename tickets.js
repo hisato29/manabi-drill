@@ -15,7 +15,9 @@
 (function(){
   'use strict';
   const RARS = ['N','R','SR','SSR'];
-  const DEF = {on:true, rate:15, min:{N:30, R:60, SR:120, SSR:-1}};   // -1 ＝ 無制限
+  // rates: そのレア度の景品が延長券になる割合（%）。レアな券ほど出にくい。全体で約10%（N60・R28・SR10・SSR2 の確率で重みづけ）
+  const DEF = {on:true, rates:{N:12, R:8, SR:5, SSR:3}, min:{N:30, R:60, SR:120, SSR:-1}};   // min -1 ＝ 無制限
+  const BASE = {N:60, R:28, SR:10, SSR:2};   // ガチャのレア度の確率（%）
   const MIN_OPTS = [0,5,10,15,20,30,45,60,90,120,180,240,-1];
   const COL = {N:'#5b8fc7', R:'#3fa86a', SR:'#d9a21b', SSR:'#c04fd6'};
   const UNDO_MS = 10000;
@@ -29,6 +31,7 @@
   const md = ts => { const d = new Date(ts); return `${d.getMonth()+1}/${d.getDate()}`; };
   const mdhm = ts => { const d = new Date(ts); return `${md(ts)} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`; };
   const dayOf = ts => { const d = new Date(ts); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; };
+  const pct = (v,d) => { v = Math.round(Number(v)*10)/10; return isFinite(v) && v >= 0 ? Math.min(100, v) : d; };
   const normMin = (v,d) => Number(v) === -1 ? -1 : clamp(v, 0, 1440, d);
   // 時間の表示：30分／1時間／1時間30分／無制限
   const label = m => m < 0 ? '無制限' : m >= 60 ? `${Math.floor(m/60)}時間${m%60 ? m%60+'分' : ''}` : `${m}分`;
@@ -41,14 +44,17 @@
   function cfg(S){
     const c = (S && S.ticketCfg) || {}, m = c.min || {};
     const min = {}; RARS.forEach(r => min[r] = normMin(m[r], DEF.min[r]));
-    return {on: c.on !== false, rate: clamp(c.rate, 0, 100, DEF.rate), min};
+    const rates = {}, rr = c.rates || {}; RARS.forEach(r => rates[r] = pct(rr[r], DEF.rates[r]));
+    // rate: 1回まわしたときに延長券が出る全体の確率（%）
+    const rate = Math.round(RARS.reduce((s,r)=>s + BASE[r]*(min[r] ? rates[r] : 0)/100, 0)*10)/10;
+    return {on: c.on !== false, rates, rate, min};
   }
   function list(S){ if (!Array.isArray(S.tickets)) S.tickets = []; return S.tickets; }
 
   /* ---------- ガチャから呼ぶ ---------- */
   function roll(S, r){
     const c = cfg(S);
-    if (!c.on || !c.min[r] || Math.random()*100 >= c.rate) return null;
+    if (!c.on || !c.min[r] || Math.random()*100 >= c.rates[r]) return null;
     const t = {id: Date.now().toString(36) + Math.random().toString(36).slice(2,7), r, min: c.min[r], got: Date.now(), used: 0};
     list(S).push(t);
     return t;
@@ -57,7 +63,7 @@
   function rateText(S){
     const c = cfg(S);
     if (!c.on || !c.rate) return '';
-    return `景品の${c.rate}%は「スクリーンタイム延長券」（${RARS.filter(r=>c.min[r]).map(r=>`${r} ${label(c.min[r])}`).join('・')}）`;
+    return `「スクリーンタイム延長券」が出る確率は1回あたり約${c.rate}%（${RARS.filter(r=>c.min[r]&&c.rates[r]).map(r=>`${r} ${label(c.min[r])}`).join('・')}。時間が長い券ほど出にくい）`;
   }
 
   /* ---------- 見た目 ---------- */
@@ -123,6 +129,9 @@
 #tk-box .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #tk-box button{font:inherit;font-weight:900;border-radius:10px;padding:8px 14px;border:2px solid var(--line,#ccd);background:transparent;color:inherit;cursor:pointer}
 #tk-box button.main{background:#2668a8;border-color:#2668a8;color:#fff}
+#tk-box .tk-rrow{display:grid;grid-template-columns:1fr 4.5em auto 7.5em;gap:6px;align-items:center;font-weight:700}
+#tk-box .tk-rrow input{width:100%!important;box-sizing:border-box}
+#tk-box .tk-rrow select{width:100%!important}
 #tk-box .msg{min-height:1.3em;color:#d0453a;font-size:13px;font-weight:700}
 #tk-box .used-list{display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto}
 #tk-box .used-list div{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
@@ -287,9 +296,9 @@
     const o = overlay(`<h2>延長券の設定（おうちの人）</h2>
       <form id="tk-cf" style="display:flex;flex-direction:column;gap:12px">
       <label><span>ガチャで延長券を出す</span><input type="checkbox" id="tk-on" ${c.on?'checked':''}></label>
-      <label for="tk-rate"><span>景品が延長券になる割合（%）</span><input type="number" id="tk-rate" min="0" max="100" step="1" value="${c.rate}"></label>
-      <fieldset><legend>レア度ごとの延長時間</legend>
-        ${RARS.map(r=>`<label for="tk-m-${r}"><span>${stars(r)} ${r}</span><select id="tk-m-${r}">${(MIN_OPTS.includes(c.min[r])?MIN_OPTS:MIN_OPTS.concat(c.min[r]).sort((a,b)=>(a<0?1e9:a)-(b<0?1e9:b))).map(v=>`<option value="${v}" ${v===c.min[r]?'selected':''}>${v===0?'出さない':label(v)}</option>`).join('')}</select></label>`).join('')}
+      <fieldset><legend>レア度ごとの延長時間と出やすさ</legend>
+        <p>出やすさ＝そのレア度が出たとき、景品が延長券になる割合（%）。いまの設定だと、1回まわして延長券が出る確率は約<b>${c.rate}%</b>です。</p>
+        ${RARS.map(r=>`<div class="tk-rrow"><span>${stars(r)} ${r}</span><input type="number" id="tk-r-${r}" min="0" max="100" step="0.5" value="${c.rates[r]}" aria-label="${r}の出やすさ（%）"><span>%</span><select aria-label="${r}の延長時間" id="tk-m-${r}">${(MIN_OPTS.includes(c.min[r])?MIN_OPTS:MIN_OPTS.concat(c.min[r]).sort((a,b)=>(a<0?1e9:a)-(b<0?1e9:b))).map(v=>`<option value="${v}" ${v===c.min[r]?'selected':''}>${v===0?'出さない':label(v)}</option>`).join('')}</select></div>`).join('')}
         <p>「出さない」にしたレア度では延長券は出ません。変えた時間は、これから出る券に使われます（持っている券の時間は変わりません）。</p>
       </fieldset>
       <div class="row"><button type="button" data-x>やめる</button><button type="submit" class="main">保存</button></div></form>
@@ -298,9 +307,9 @@
     o.querySelector('[data-x]').onclick = closeOv;
     o.querySelector('#tk-cf').onsubmit = e=>{
       e.preventDefault();
-      const S2 = app.get(), min = {};
-      RARS.forEach(r=> min[r] = normMin(o.querySelector('#tk-m-'+r).value, DEF.min[r]));
-      S2.ticketCfg = {on: o.querySelector('#tk-on').checked, rate: clamp(o.querySelector('#tk-rate').value, 0, 100, DEF.rate), min};
+      const S2 = app.get(), min = {}, rates = {};
+      RARS.forEach(r=>{ min[r] = normMin(o.querySelector('#tk-m-'+r).value, DEF.min[r]); rates[r] = pct(o.querySelector('#tk-r-'+r).value, DEF.rates[r]); });
+      S2.ticketCfg = {on: o.querySelector('#tk-on').checked, rates, min};
       app.save(); closeOv(); refresh();
       document.dispatchEvent(new CustomEvent('tickets-config'));
       app.toast('延長券の設定を保存しました');
