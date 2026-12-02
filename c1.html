@@ -796,7 +796,7 @@ function vGacha(){
   return `<section class="panel"><div class="gtop"><div style="display:flex;flex-direction:column;gap:8px">
     <h2>そうびガチャ</h2>
     <div class="tix"><span><b class="num">${S.coins}</b> コイン</span><span class="small muted">SSR確定まであと ${PITY-S.pity}回</span></div>
-    <p class="small muted">コインのため方：1問正解 +1（5コンボ以上は +2）／きょうのメニュークリア +10／まちがえた問題を克服 +3／正解の8%で「ラッキー」+5／バッジ +20／レベルアップ +10／その日の目標60分を達成 +10／その日はじめて開くと +3</p>
+    <p class="small muted">コインのため方：2問正解ごとに +1（5コンボ以上は1問 +1）／きょうのメニュークリア +10／まちがえた問題を克服 +3／正解の4%で「ラッキー」+5／バッジ +20／レベルアップ +3／その日の目標60分を達成 +10／その日はじめて開くと +3</p>
     <p class="small muted">出る確率：N 60%・R 28%・SR 10%・SSR 2%。${PITY}回以内に必ずSSRが1つ出ます。だぶったらコインが返ってきます（N 2・R 4・SR 8・SSR 20）。${Tickets.rateText(S)?'<br>'+Tickets.rateText(S)+'。':''}</p></div>
     <div style="display:flex;flex-direction:column;gap:10px;align-items:center"><button class="btn gbtn" data-act="pull" ${S.coins>=COST?'':'disabled'}>1回 ${COST}コイン</button>
     <button class="btn sm" data-act="pull10" ${S.coins>=COST10?'':'disabled'}>10連 ${COST10}コイン</button></div></div></section>
@@ -963,7 +963,7 @@ function answer(v){
   let gain=0,coin=0,lucky=false,rival=null,mood='smug';
   const lv0=level().l,wasWrong=!!S.wrong[q.id],prevCombo=Q.combo;
   if(ok){Q.ok++;Q.combo++;const fever=Q.combo>=10;gain=(10+Math.min(10,(Q.combo-1)*2))*(fever?2:1);S.xp+=gain;Q.xp+=gain;
-    coin=Q.combo>=5?2:1;if(Math.random()<.08){coin+=5;lucky=true;}giveCoins(coin);Q.coins=(Q.coins||0)+coin;
+    S.coinFrac=(S.coinFrac||0)+(Q.combo>=5?1:.5);coin=Math.floor(S.coinFrac);S.coinFrac-=coin;if(Math.random()<.04){coin+=5;lucky=true;}giveCoins(coin);Q.coins=(Q.coins||0)+coin;
     S.totalOk++;S.subjOk[q.subj]++;S.maxCombo=Math.max(S.maxCombo,Q.combo);
     const w=S.wrong[q.id];if(w){w.ok++;w.last=Date.now();if(w.ok>=2){delete S.wrong[q.id];S.overcome++;q._over=true;giveCoins(3,'克服');}}
     if(S.taunt){if(q._over){rival='くっ、取り返されたー！次は負けねーからな！';mood='sad';}
@@ -997,7 +997,7 @@ function answer(v){
     if(lucky)setTimeout(()=>{sfx('coin');banner('LUCKY! +5','fev');},350);
     if(Q.combo===10)confetti();}
   else{sfx('ng');if(S.taunt>=2){shakeScreen();flash('rgba(210,63,63,.35)');banner('MISS','miss');}if(S.taunt>=3&&!RM())setTimeout(()=>sfx('laugh'),250);}
-  const lv1=level().l;if(lv1>lv0){giveCoins(10*(lv1-lv0),'レベルアップ');save();setTimeout(()=>showLevelUp(lv1),500);}
+  const lv1=level().l;if(lv1>lv0){giveCoins(3*(lv1-lv0),'レベルアップ');save();setTimeout(()=>showLevelUp(lv1),500);}
   if(Q.goal){Q.goal=false;confetti();sfx('SR');toast(`きょうの目標 ${GOAL_MIN}分 達成！ +10コイン`);pendingTk=[];}
   flushTickets();}
 function vsHTML(){const Q=quiz;return `<span class="vs"><span>きみ <b class="num">${Q.ok}</b></span><span class="muted">-</span><span><b class="num">${Q.rv||0}</b> ${RIVAL}</span></span>`;}
@@ -1010,7 +1010,7 @@ function renderResult(){
       if(D.parts.every(x=>x.done)&&!D.done){D.done=true;D.score=D.parts.reduce((a,x)=>a+x.score,0);const T=D.parts.reduce((a,x)=>a+x.qs.length,0);bonus=30;S.xp+=bonus;Q.xp+=bonus;
         S.days[today()]=S.days[today()]||{n:0,ok:0};S.days[today()].daily=true;if(D.score===T)S.perfect++;giveCoins(10,'メニュー全部クリア');extra+=' 3教科ぜんぶ完了！ボーナス +30 XP・+10コイン、スタンプをゲット。';Q.allDone=true;}
       else extra+=` のこり：${D.parts.filter(x=>!x.done).map(x=>SUBJ[x.subj].name).join('・')}`;}}
-  const nb=checkBadges();if(nb.length)giveCoins(20*nb.length,'バッジ');{const lvB=level().l;if(lvB>lvA){giveCoins(10*(lvB-lvA),'レベルアップ');setTimeout(()=>showLevelUp(lvB),600);}}save();renderTop();flushTickets();if((Q.ok===n||Q.allDone)&&!Q.cf){Q.cf=true;confetti();sfx('SR');}
+  const nb=checkBadges();if(nb.length)giveCoins(20*nb.length,'バッジ');{const lvB=level().l;if(lvB>lvA){giveCoins(3*(lvB-lvA),'レベルアップ');setTimeout(()=>showLevelUp(lvB),600);}}save();renderTop();flushTickets();if((Q.ok===n||Q.allDone)&&!Q.cf){Q.cf=true;confetti();sfx('SR');}
   if(!Q.sent){Q.sent=true;sendReport(Q);}
   const rv=Q.rv||0,rc=!S.taunt?'':Q.ok===n?'ば、ばかな…全問正解だと…！？今日はお前の完勝だ…':Q.ok>rv*3?'くっ…今日はお前の勝ちだ。でも明日はそうはいかねーぞ！':Q.ok>rv?'まあまあだな。でも取られた問題はオレがもらっとくぜｗ 復習でリベンジしてこい！':(S.taunt>=3?'オレの圧勝〜ｗｗ 明日もボコボコにしてやるぜ！悔しかったら復習してこい！':'今日はオレの勝ちだな！復習してリベンジしてこい！');
   const msg=Q.ok===n?'パーフェクト！すばらしい！':Q.ok/n>=.8?'よくできました！':Q.ok/n>=.5?'いい調子。まちがえたところを復習しよう':'まちがえた問題は「復習」で何度でもやり直せるよ';
