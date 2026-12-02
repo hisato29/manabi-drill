@@ -958,7 +958,7 @@ function sendReport(s, score, allDone){
 /* =========================================================
    コイン・レベルアップ・ガチャ（中1版と同じルール）
    正解+1（5コンボ以上+2）／メニュー完了+10／まちがい克服+3／単元★3つ+20／レベルアップ+10／ログイン+3
-   1回10コイン・10連90コイン（SR以上1つ確定）／N60 R28 SR10 SSR2／30回以内にSSR確定
+   1回10コイン・10連90コイン／N60 R28 SR10 SSR2／200回以内にSSR確定（2026-12-02 hisato指定：10連のSR確定なし）
    ========================================================= */
 const RAR = {N:{c:'#5b8fc7',label:'N',back:2},R:{c:'#3fa86a',label:'R',back:4},SR:{c:'#d9a21b',label:'SR',back:8},SSR:{c:'#c04fd6',label:'SSR',back:20}};
 const MON = `n01|イチゴロ|N|1|数字の1から生まれた。いつもいちばん前にならびたい。
@@ -1043,9 +1043,10 @@ function tone(freq, t0, dur, type, vol){ try{ actx = actx || new (window.AudioCo
 function fanfare(level){ if(!S.sound) return; const seqs={0:[523,659],1:[523,659,784],2:[523,659,784,1047],3:[523,659,784,1047,1319,1568]}; (seqs[level]||seqs[0]).forEach((f,i)=>tone(f,i*.1,.35)); if(level>=3) [1047,1319,1568].forEach(f=>tone(f,.7,.9,'sine',.1)); }
 function ticks(n){ if(!S.sound) return; for(let i=0;i<n;i++) tone(1400-i*60,i*.22,.06,'square',.05); }
 
+const PITY = 200;   // 天井：この回数以内にSSRが必ず出る
 function drawOne(forceSR){
   let r;
-  if (S.pity>=29) r='SSR';
+  if (S.pity>=PITY-1) r='SSR';
   else { const x=Math.random()*100; r = x<2?'SSR':x<12?'SR':x<40?'R':'N'; }
   if (forceSR && (r==='N'||r==='R')) r = Math.random()<.17?'SSR':'SR';
   S.pity = r==='SSR' ? 0 : S.pity+1;
@@ -1060,7 +1061,6 @@ function pull(n){
   const cost = n===10?90:10; if (S.coins<cost) return;
   S.coins -= cost;
   const res=[]; for (let i=0;i<n;i++) res.push(drawOne(false));
-  if (n===10 && !res.some(x=>x.m.r==='SR'||x.m.r==='SSR')){ const i=R(0,9); const old=res[i]; if(old.t) Tickets.remove(S,old.t); else { S.owned[old.m.id]--; if(!S.owned[old.m.id]) delete S.owned[old.m.id]; } if(old.back) S.coins-=old.back; S.pulls--; S.pity=Math.max(0,S.pity-1); res[i]=drawOne(true); }
   save();
   const m=$('.machine'); if (m){ m.classList.remove('turn'); void m.offsetWidth; m.classList.add('turn'); }
   setTimeout(()=>showPull(res, n), 500);
@@ -1111,7 +1111,7 @@ function renderGacha(){
         <h2 style="font-size:22px">まなびモンスター ガチャ</h2>
         <div class="wallet"><span class="coin big"></span><span class="num">${S.coins}</span><span style="font-size:16px">コイン</span></div>
         <div class="actions"><button class="go" data-act="pull1" ${S.coins<10?'disabled':''}>1回まわす（10コイン）</button><button class="go" data-act="pull10" ${S.coins<90?'disabled':''} style="background:var(--red);box-shadow:0 3px 0 color-mix(in srgb,var(--red) 60%,#000)">10連（90コイン）</button></div>
-        <div class="pity">${S.pity>=29?'<b style="color:var(--red)">次はSSR確定！</b>':`あと${30-S.pity}回以内にSSRが必ず出る`}　10連はSR以上が1つ確定</div>
+        <div class="pity">${S.pity>=PITY-1?'<b style="color:var(--red)">次はSSR確定！</b>':`あと${PITY-S.pity}回以内にSSRが必ず出る`}</div>
         <div class="rates">出る確率：N 60%・R 28%・SR 10%・SSR 2%｜だぶりはコインにもどる（N 2・R 4・SR 8・SSR 20）${Tickets.rateText(S)?'｜'+Tickets.rateText(S):''}</div>
         <div class="small muted">コインのもらい方：1問正解 +1（5れんぞく以上 +2）、メニュー完了 +10、まちがい克服 +3、単元で★3つ +20、レベルアップ +10、その日はじめて開く +3、今日の目標時間を達成 +10、正解の8%でラッキー +5</div>
       </div>

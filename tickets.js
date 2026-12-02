@@ -15,8 +15,8 @@
 (function(){
   'use strict';
   const RARS = ['N','R','SR','SSR'];
-  // rates: そのレア度の景品が延長券になる割合（%）。レアな券ほど出にくい。全体で約10%（N60・R28・SR10・SSR2 の確率で重みづけ）
-  const DEF = {on:true, rates:{N:12, R:8, SR:5, SSR:3}, min:{N:30, R:60, SR:120, SSR:-1}};   // min -1 ＝ 無制限
+  // rates: そのレア度の景品が延長券になる割合（%）。レアな券ほど出にくい。全体で約5%（N60・R28・SR10・SSR2 の確率で重みづけ）
+  const DEF = {on:true, rates:{N:6, R:4, SR:2.5, SSR:1.5}, min:{N:30, R:60, SR:120, SSR:-1}};   // min -1 ＝ 無制限
   const BASE = {N:60, R:28, SR:10, SSR:2};   // ガチャのレア度の確率（%）
   const MIN_OPTS = [0,5,10,15,20,30,45,60,90,120,180,240,-1];
   const COL = {N:'#5b8fc7', R:'#3fa86a', SR:'#d9a21b', SSR:'#c04fd6'};
