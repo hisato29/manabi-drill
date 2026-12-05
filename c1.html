@@ -183,11 +183,12 @@ select{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--l
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;z-index:20}
 
 /* gacha & effects */
-:root{--rN:#8a9a98;--rR:#3b82d6;--rSR:#d9a21b;--rSSR:#c2418f;--rUR:#ff3d5a;--night:#101826;--night-ink:#f4f1ff}
+:root{--rN:#8a9a98;--rR:#3b82d6;--rSR:#d9a21b;--rSSR:#c2418f;--rUR:#ff3d5a;--rLR:#e8d48a;--night:#101826;--night-ink:#f4f1ff}
 .rar{font-family:var(--f-head);font-weight:900;font-size:.75rem;padding:0 8px;border-radius:6px;color:#fff;letter-spacing:.04em}
 .rar.N{background:var(--rN)}.rar.R{background:var(--rR)}.rar.SR{background:var(--rSR);color:#2a1d00}
 .rar.SSR{background:linear-gradient(90deg,#ff5f6d,#ffc371,#47e0a0,#4facfe,#b86bff)}
 .rar.UR{background:linear-gradient(90deg,#fff3c0,#ff3d5a,#ffd23a,#ff3d5a);color:#2a0008;box-shadow:0 0 12px #ff3d5a}
+.rar.LR{background:linear-gradient(90deg,#fffbe6,#f2e2a8,#b8a46a,#fffbe6,#c8d0e8);color:#2a2008;box-shadow:0 0 14px #f2e2a8}
 .gtop{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center}
 @media (max-width:560px){.gtop{grid-template-columns:1fr}}
 .tix{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
@@ -197,6 +198,7 @@ select{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--l
 .dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .cell{border:2px solid var(--line);border-radius:12px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--paper);position:relative;min-width:0;text-align:center}
 .cell.N{border-color:var(--rN)}.cell.R{border-color:var(--rR)}.cell.SR{border-color:var(--rSR)}
+.cell.LR{border-color:transparent;background:linear-gradient(var(--paper),var(--paper)) padding-box,conic-gradient(from 0deg,#fffbe6,#f2e2a8,#8a7a4a,#ffffff,#c8d0e8,#fffbe6) border-box;box-shadow:0 0 14px rgba(242,226,168,.8)}
 .cell.UR{border-color:transparent;background:linear-gradient(var(--paper),var(--paper)) padding-box,conic-gradient(from 0deg,#fff3c0,#ff3d5a,#ffd23a,#ffffff,#ff3d5a,#fff3c0) border-box;box-shadow:0 0 12px rgba(255,61,90,.6)}
 .cell.SSR{border-color:transparent;background:linear-gradient(var(--paper),var(--paper)) padding-box,linear-gradient(135deg,#ff5f6d,#ffc371,#47e0a0,#4facfe,#b86bff) border-box}
 .cell.none{opacity:.5;border-style:dashed;border-color:var(--line)}
@@ -214,6 +216,7 @@ select{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--l
 .glow.on{animation:glow 1s ease-out forwards}
 @keyframes glow{0%{opacity:0;transform:scale(.5)}60%{opacity:1;transform:scale(1.2)}100%{opacity:.85;transform:scale(1)}}
 .glow.N{background:#b9c6c4}.glow.R{background:#4fa3ff}.glow.SR{background:#ffd34d}
+.glow.LR{background:conic-gradient(from 0deg,#fffbe6,#f2e2a8,#8a7a4a,#ffffff,#c8d0e8,#fffbe6);animation:glow 1s ease-out forwards,spin 2.5s linear infinite}
 .glow.UR{background:conic-gradient(from 0deg,#fff3c0,#ff3d5a,#ffd23a,#ffffff,#ff3d5a,#fff3c0);animation:glow 1s ease-out forwards,spin 1.5s linear infinite}
 .glow.SSR{background:conic-gradient(#ff5f6d,#ffc371,#47e0a0,#4facfe,#b86bff,#ff5f6d);animation:glow 1s ease-out forwards,spin 3s linear infinite}
 @keyframes spin{to{rotate:360deg}}
@@ -673,19 +676,19 @@ function checkBadges(){const got=[];const st=streak();const cond={first:S.totalO
 
 /* ====== ガチャ（小4版と共通の仕組み） ====== */
 // ガチャの景品は gear.js の「そうび」（小4・中1共通）
-const RATE=[['UR',.001],['N',.599],['R',.28],['SR',.10],['SSR',.02]];// UR 0.1%（2026-12-02 hisato指定：超低確率・天井なし）。天井はSSRだけ
+const RATE=[['LR',.0001],['UR',.001],['N',.5989],['R',.28],['SR',.10],['SSR',.02]];// UR 0.1%（2026-12-02 hisato指定：超低確率・天井なし）、LR 0.01%（2026-12-06 hisato「URの更に上のティア」）。天井はSSRだけ
 function giveCoins(n,why){if(n<=0)return;S.coins+=n;if(why)pendingTk.push(`コイン +${n}（${why}）`);}
 let pendingTk=[];
 function flushTickets(){if(pendingTk.length){toast(pendingTk.join('　'));pendingTk=[];sfx('coin');}}
 function loginBonus(){if(S.login!==today()){const first=!S.login&&!S.pulls&&!S.xp;S.login=today();if(first)giveCoins(20,'はじめてのプレゼント');else giveCoins(3,'ログインボーナス');save();}}
-const COST=10,COST10=90,REFUND={N:2,R:4,SR:8,SSR:20,UR:40};
+const COST=10,COST10=90,REFUND={N:2,R:4,SR:8,SSR:20,UR:40,LR:100};
 const PITY=200;// 天井：この回数以内にSSRが必ず出る（10連のSR確定はなし）
 function rollRarity(minSR){if(S.pity>=PITY-1)return 'SSR';if(minSR){return Math.random()<.02/.12?'SSR':'SR';}let r=Math.random(),a=0;for(const [k,p] of RATE){a+=p;if(r<a)return k;}return 'N';}
 function pull1(minSR){S.pulls++;const rar=rollRarity(minSR);S.pity=rar==='SSR'?0:S.pity+1;
   const t=Tickets.roll(S,rar);if(t)return {it:['ticket','延長券',rar],t,isNew:false,sh:0};// 景品がスクリーンタイム延長券になることがある
   Gear.migrate(S);const d=Gear.draw(S,rar),g=d.g;// だぶりのコイン返し（REFUND と同じ値）は Gear.draw の中で済んでいる
   return {it:[g.id,g.name,rar],g,isNew:d.isNew,sh:d.back};}
-const RANK={N:0,R:1,SR:2,SSR:3,UR:4};
+const RANK={N:0,R:1,SR:2,SSR:3,UR:4,LR:5};
 function pull(n){const cost=n===10?COST10:COST;if(S.coins<cost)return null;S.coins-=cost;const res=[];
   for(let i=0;i<n;i++)res.push(pull1(false));save();return res;}
 
@@ -693,7 +696,7 @@ function pull(n){const cost=n===10?COST10:COST;if(S.coins<cost)return null;S.coi
 let AC=null;
 function sfx(kind,combo){if(!S.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();}catch(e){return;}
   const t0=AC.currentTime;const tone=(f,st,du,type,vol)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0,t0+st);g.gain.linearRampToValueAtTime(vol||.18,t0+st+.01);g.gain.exponentialRampToValueAtTime(.001,t0+st+du);o.connect(g);g.connect(AC.destination);o.start(t0+st);o.stop(t0+st+du+.05);};
-  if(kind==='UR')kind='SSR';const up=Math.pow(2,Math.min(combo||0,12)/12);
+  if(kind==='UR'||kind==='LR')kind='SSR';const up=Math.pow(2,Math.min(combo||0,12)/12);
   if(kind==='ok'){tone(784*up,0,.12,'triangle');tone(1175*up,.08,.22,'triangle');}
   else if(kind==='ng'){tone(220,0,.18,'square',.08);tone(185,.12,.25,'square',.08);}
   else if(kind==='laugh'){[440,392,440,392].forEach((f,i)=>tone(f,i*.09,.08,'sawtooth',.05));}
@@ -721,8 +724,8 @@ function doPull(n){if(pulling)return;const res=pull(n);if(!res){toast(`コイン
   const best=res.reduce((a,r)=>RANK[r.it[2]]>RANK[a]?r.it[2]:a,'N');
   showOv(`<div class="box"><div class="cap shake" id="cap"><div class="glow" id="glow"></div>${capsuleSVG()}</div><p id="gmsg">${n===10?'10連ガチャ！':'ドキドキ…'}</p></div>`);
   const fast=RM();[0,450,900].forEach(t=>setTimeout(()=>sfx('tick'),fast?0:t));
-  setTimeout(()=>{const g=$('#glow');if(g){g.classList.add('on',best);}const m=$('#gmsg');if(m)m.textContent=best==='UR'?'ま、まばゆい光…！？ これは…UR！？':best==='SSR'?'に、虹色…！？':best==='SR'?'金色に光った！':best==='R'?'青く光った！':'パカッ';},fast?0:1400);
-  setTimeout(()=>{sfx(best);if(best==='SSR'||best==='UR')confetti();
+  setTimeout(()=>{const g=$('#glow');if(g){g.classList.add('on',best);}const m=$('#gmsg');if(m)m.textContent=best==='LR'?'…………！！ 世界が光に包まれた…伝説の、LR！！':best==='UR'?'ま、まばゆい光…！？ これは…UR！？':best==='SSR'?'に、虹色…！？':best==='SR'?'金色に光った！':best==='R'?'青く光った！':'パカッ';},fast?0:1400);
+  setTimeout(()=>{sfx(best);if(best==='SSR'||best==='UR'||best==='LR')confetti();
     const again=`<div class="row" style="justify-content:center">${S.coins>=COST?`<button class="btn" data-act="pull">もう1回（${COST}コイン）</button>`:''}${S.coins>=COST10?`<button class="btn" data-act="pull10">10連（${COST10}コイン）</button>`:''}<button class="btn ghost" data-act="close-ov" style="color:var(--night-ink);border-color:#556">とじる</button></div><p class="small">のこり ${S.coins} コイン</p>`;
     if(res.length===1&&res[0].t){const t=res[0].t,rar=t.r;
       showOv(`<div class="box reveal" style="--tk-hole:var(--night)"><div class="row" style="justify-content:center"><span class="rar ${rar}">${rar}</span><span class="newb">延長券！</span></div>${Tickets.badge(t)}<h2>スクリーンタイム延長券</h2><p class="fact">${t.min<0?'その日は時間を気にせず遊べる「無制限」の券。':`ゲームや動画の時間を ${Tickets.label(t.min)} のばせる券。`}使うときは「ガチャ」タブの下にある券をスライドしよう。</p>${again}</div>`);}
@@ -818,7 +821,7 @@ function vGacha(){
     <h2>そうびガチャ</h2>
     <div class="tix"><span><b class="num">${S.coins}</b> コイン</span><span class="small muted">SSR確定まであと ${PITY-S.pity}回</span></div>
     <p class="small muted">コインのため方：2問正解ごとに +1（5コンボ以上は1問 +1）／きょうのメニュークリア +10／まちがえた問題を克服 +3／正解の4%で「ラッキー」+5／バッジ +20／レベルアップ +3／その日の目標60分を達成 +10／その日はじめて開くと +3</p>
-    <p class="small muted">出る確率：N 59.9%・R 28%・SR 10%・SSR 2%・UR 0.1%。${PITY}回以内に必ずSSRが1つ出ます（URに天井はありません）。だぶったらコインが返ってきます（N 2・R 4・SR 8・SSR 20・UR 40）。${Tickets.rateText(S)?'<br>'+Tickets.rateText(S)+'。':''}</p></div>
+    <p class="small muted">出る確率：N 59.89%・R 28%・SR 10%・SSR 2%・UR 0.1%・LR 0.01%。${PITY}回以内に必ずSSRが1つ出ます（UR・LRに天井はありません）。だぶったらコインが返ってきます（N 2・R 4・SR 8・SSR 20・UR 40・LR 100）。${Tickets.rateText(S)?'<br>'+Tickets.rateText(S)+'。':''}</p></div>
     <div style="display:flex;flex-direction:column;gap:10px;align-items:center"><button class="btn gbtn" data-act="pull" ${S.coins>=COST?'':'disabled'}>1回 ${COST}コイン</button>
     <button class="btn sm" data-act="pull10" ${S.coins>=COST10?'':'disabled'}>10連 ${COST10}コイン</button></div></div></section>
   <div class="panel" style="margin-top:16px">${Tickets.section(S)}</div>
