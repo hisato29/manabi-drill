@@ -617,7 +617,10 @@ function buildMenu(subj){
 const AI_KEY = 'ai-plan:' + LS_KEY;
 function aiPlan(){ try { const p=JSON.parse(localStorage.getItem(AI_KEY)); if (p && p.v===1 && p.app==='g4' && p.date===dayKey() && Array.isArray(p.parts)) return p; } catch(e){} return null; }
 function aiQs(p, subj){
-  const pi=p.parts.findIndex(x=>x&&x.subj===subj), part=p.parts[pi];
+  const pi=p.parts.findIndex(x=>x&&x.subj===subj);
+  return aiPartQs(p.parts[pi], subj, `${p.date}#${pi}.`);
+}
+function aiPartQs(part, subj, aidPre){
   if (!part || !Array.isArray(part.qs) || part.qs.length<5) return null;
   const used=new Set(), out=[];
   part.qs.forEach((x,qi)=>{ let q=null;
@@ -632,7 +635,7 @@ function aiQs(p, subj){
       }
     } catch(e){}
     if (!q) q={...makeQ(pick(learned(subj)),used), tag:'おさらい'};   // 使えない問題は、いつもの自動問題にさしかえる
-    q.aid=`${p.date}#${pi}.${qi}`; out.push(q); });
+    q.aid=aidPre+qi; out.push(q); });
   return out;
 }
 function ensurePlan(){
@@ -647,6 +650,20 @@ function ensurePlan(){
   if (fresh || stale) S.plan = {day:today, math:{qs:buildMenu('math'),done:false,score:null}, ja:{qs:buildMenu('ja'),done:false,score:null}};
 }
 addEventListener('ai-plan', ()=>{ if (view==='home'){ ensurePlan(); save(); render(); } });
+/* ---------- 勉強中にコーチが作り足した「新作セット」（追加練習で使う） ----------
+   cloud.js が users/{uid}/plans/{日付} の extra を localStorage の 'ai-extra:<キー>' に入れ、'ai-extra' イベントを出す
+   形: {v:1, app:'g4', date, sets:[{id, subj, title, message, qs:[…今日のメニューと同じ形…]}]}
+   S.aiUsed: {d:日付, ids:[始めたセットの id]}（コーチは、まだ使っていないセットがあれば作り足さない） */
+const AIX_KEY = 'ai-extra:' + LS_KEY;
+function aiUsedIds(){ return S.aiUsed && S.aiUsed.d===dayKey() ? S.aiUsed.ids : []; }
+function markAiUsed(id, on){ const d=dayKey(); if (!S.aiUsed || S.aiUsed.d!==d) S.aiUsed={d,ids:[]}; S.aiUsed.ids=S.aiUsed.ids.filter(x=>x!==id); if (on) S.aiUsed.ids.push(id); save(); }
+function aiExtraSets(){ try { const p=JSON.parse(localStorage.getItem(AIX_KEY)); if (p && p.v===1 && p.app==='g4' && p.date===dayKey() && Array.isArray(p.sets)) return p.sets.filter(x=>x && x.id && SUBJ[x.subj] && Array.isArray(x.qs)); } catch(e){} return []; }
+function aiExtraNext(subj){ const u=aiUsedIds(); return aiExtraSets().find(x=>x.subj===subj && !u.includes(String(x.id))) || null; }
+let aixSeen = aiExtraSets().map(x=>String(x.id));
+addEventListener('ai-extra', ()=>{ const sets=aiExtraSets(), fresh=sets.filter(x=>!aixSeen.includes(String(x.id)) && !aiUsedIds().includes(String(x.id)));
+  aixSeen=sets.map(x=>String(x.id));
+  if (fresh.length){ toast(`🆕 コーチが「${esc(fresh.map(x=>SUBJ[x.subj].name).join('・'))}」の新作セットを作ったよ！`); }
+  if (view==='home') render(); });
 
 /* ---------- 画面の状態 ---------- */
 let view = 'home';
@@ -701,6 +718,7 @@ function renderHome(){
       ${p.done?`<div class="hanko">クリア<small class="num">${p.score}/${p.qs.length}</small></div>`:''}
       <h2><span class="subj-mark ${sj.cls}">${sj.mark}</span>${sj.name}のメニュー</h2>
       <ul class="recipe">${recipe(p.qs)}</ul>
+      ${p.done&&extraLeft()>0&&aiExtraNext(subj)?`<button class="go" data-act="aiextra" data-v="${subj}">🆕 コーチの新作セット（${aiExtraNext(subj).qs.length}問）</button><span class="small muted">${esc(aiExtraNext(subj).message||'きょうの答えを見て、コーチが作り足した問題だよ')}</span>`:''}
       ${p.done?(extraLeft()>0?`<button class="go ghost" data-act="extra" data-v="${subj}">もう1セットやる</button>`:`<button class="go ghost" data-act="extra" data-v="${subj}">きょうはここまで。また明日！</button>`):`<button class="go" data-act="menu" data-v="${subj}">はじめる（${p.qs.length}問）</button>`}
     </section>`; };
   let days=''; for (let i=13;i>=0;i--){ const k=addDays(today,-i), d=S.days[k], dt=Number(k.slice(8)); days+=`<div class="day ${d&&d.n?'done':''} ${i===0?'today':''}"><span class="dot num">${d&&d.n?'済':dt}</span><span class="num">${Number(k.slice(5,7))}/${dt}</span></div>`; }
@@ -1128,6 +1146,10 @@ document.addEventListener('click', e=>{
   const b=e.target.closest('[data-act]'); if(!b) return; const a=b.dataset.act, v=b.dataset.v;
   if (a==='tab'){ if (view==='quiz' && sess && sess.phase) {} view=v; sess = v==='home'?null:sess; render(); window.scrollTo(0,0); }
   else if (a==='menu'){ ensurePlan(); startSession(v,'menu',S.plan[v].qs.map(q=>({...q})),`今日の${SUBJ[v].name}メニュー`); }
+  else if (a==='aiextra'){ const x=aiExtraNext(v), qs=x&&aiPartQs(x,v,`${dayKey()}#x${x.id}.`);
+    if (!qs){ toast('新作セットが読みこめなかったので、いつもの問題にするね'); startSession(v,'extra',buildMenu(v).map(q=>q.mid?q:{...q}),`${SUBJ[v].name}　もう1セット`); return; }
+    if (extraLeft()<=0){ showExtraDone(); return; }
+    markAiUsed(String(x.id), true); startSession(v,'extra',qs,`${SUBJ[v].name}　${String(x.title||'コーチの新作セット').slice(0,20)}`); if (sess) sess.aix=String(x.id); }
   else if (a==='extra'){ startSession(v,'extra',buildMenu(v).map(q=>q.mid?q:{...q}),`${SUBJ[v].name}　もう1セット`); }
   else if (a==='practice'){ const used=new Set(); startSession(SK[v].subj,'practice',Array.from({length:10},()=>({...makeQ(v,used),tag:'練習'})),SK[v].name+'の練習'); }
   else if (a==='retry'){ const ms=S.mistakes.filter(m=>m.subj===v).slice(-10); startSession(v,'retry',ms.map(m=>({...m.q,tag:'まちがいのやり直し',mid:m.id})),`${SUBJ[v].name}のまちがいやり直し`); }
@@ -1138,7 +1160,7 @@ document.addEventListener('click', e=>{
   else if (a==='next') next();
   else if (a==='pull1') pull(1);
   else if (a==='pull10') pull(10);
-  else if (a==='quit'){ if (sess && sess.res.length) save(); else if (sess && sess.counted) useExtra(-1); sess=null; view='home'; render(); }
+  else if (a==='quit'){ if (sess && sess.res.length) save(); else if (sess && sess.counted){ useExtra(-1); if (sess.aix) markAiUsed(sess.aix, false); } sess=null; view='home'; render(); }
   else if (a==='parent') parentForm();
   else if (a==='parent-save') parentSave();
   else if (a==='copy'){ const box=$('#reportBox'); const done=m=>{$('#copyMsg').textContent=m;}; try{ navigator.clipboard.writeText(box.value).then(()=>done('コピーしました'),()=>{box.select();done('選択しました。Ctrl+Cでコピーしてください');}); }catch(err){ box.select(); done('選択しました。Ctrl+Cでコピーしてください'); } }
