@@ -567,10 +567,10 @@ function lastStudyDay(){const ks=Object.keys(S.log).filter(k=>k<today()).sort();
 const PART_N={math:24,eng:20,jpn:18}; // 合計62問 ≒ 1時間（数学は入力式が多いので長め）
 const GOAL_MIN=60;
 /* ====== 追加練習の上限（おうちの人が「設定」で変える。きょうのメニューは数えない） ======
-   S.extraMax: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付,n:きょうやった数}（変えるときはおうちの人のあいことばで確認。Tickets.parentCheck）*/
-const EXTRA_DEF=3;
+   S.extraLim: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付,n:きょうやった数}（変えるときはおうちの人のあいことばで確認。Tickets.parentCheck）*/
+const EXTRA_DEF=-1; /* 2026-12-05 既定を制限なしに。古い S.extraMax は読まない（親が設定し直すと S.extraLim に入る） */
 const EXTRA_OPTS=[[0,'追加練習なし（メニューだけ）'],[1,'1セット'],[2,'2セット'],[3,'3セット'],[4,'4セット'],[5,'5セット'],[-1,'制限なし']];
-function extraMax(){return typeof S.extraMax==='number'?S.extraMax:EXTRA_DEF;}
+function extraMax(){return typeof S.extraLim==='number'?S.extraLim:EXTRA_DEF;}
 function extraUsed(){return S.extra&&S.extra.d===today()?S.extra.n:0;}
 function extraLeft(){const m=extraMax();return m<0?Infinity:Math.max(0,m-extraUsed());}
 function useExtra(k){const d=today();if(!S.extra||S.extra.d!==d)S.extra={d,n:0};S.extra.n=Math.max(0,S.extra.n+k);save();}
@@ -861,7 +861,7 @@ function parentForm(){const st=Tickets.parentState();
    <div class="row"><button class="btn sm" data-act="parent-save">保存</button><span class="small" id="pinMsg" aria-live="polite"></span></div></div>`;($('#pin')||$('#set-extra')).focus();}
 async function parentSave(){const msg=t=>{$('#pinMsg').textContent=t;},v=Number($('#set-extra').value);msg('たしかめています…');
   try{await Tickets.parentCheck($('#pin')?$('#pin').value:'');}catch(e){return msg(e.message);}
-  S.extraMax=v;save();toast('追加練習の上限を「'+extraLabel(S.extraMax)+'」にしました');render();}
+  S.extraLim=v;save();toast('追加練習の上限を「'+extraLabel(S.extraLim)+'」にしました');render();}
 
 /* ====== 親への報告 ====== */
 function reportText(){

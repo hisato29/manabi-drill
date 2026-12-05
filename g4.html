@@ -576,10 +576,10 @@ let storageOk = true;
 function save(){ S.updatedAt = Date.now(); try { localStorage.setItem(LS_KEY, JSON.stringify(S)); storageOk = true; } catch(e){ storageOk = false; } }
 
 /* ---------- 追加練習の上限（おうちの人が「せってい」で変える。今日のメニューは数えない） ----------
-   S.extraMax: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付, n:今日やった数}（変えるときはおうちの人のあいことばで確認。Tickets.parentCheck）*/
-const EXTRA_DEF = 2;
+   S.extraLim: 1日にできる追加セット数（-1=制限なし、未設定なら EXTRA_DEF）／S.extra: {d:日付, n:今日やった数}（変えるときはおうちの人のあいことばで確認。Tickets.parentCheck）*/
+const EXTRA_DEF=-1; /* 2026-12-05 既定を制限なしに。古い S.extraMax は読まない（親が設定し直すと S.extraLim に入る） */
 const EXTRA_OPTS = [[0,'追加練習なし（メニューだけ）'],[1,'1セット'],[2,'2セット'],[3,'3セット'],[4,'4セット'],[5,'5セット'],[-1,'制限なし']];
-function extraMax(){ return typeof S.extraMax==='number' ? S.extraMax : EXTRA_DEF; }
+function extraMax(){ return typeof S.extraLim==='number' ? S.extraLim : EXTRA_DEF; }
 function extraUsed(){ return S.extra && S.extra.d===dayKey() ? S.extra.n : 0; }
 function extraLeft(){ const m=extraMax(); return m<0 ? Infinity : Math.max(0, m-extraUsed()); }
 function useExtra(k){ const d=dayKey(); if (!S.extra || S.extra.d!==d) S.extra={d,n:0}; S.extra.n=Math.max(0,S.extra.n+k); save(); }
@@ -934,7 +934,7 @@ async function parentSave(){
   const msg=t=>{ $('#pinMsg').textContent=t; }, v=Number($('#set-extra').value);
   msg('たしかめています…');
   try { await Tickets.parentCheck($('#pin')?$('#pin').value:''); } catch(e){ return msg(e.message); }
-  S.extraMax=v; save(); toast('追加練習の上限を「'+extraLabel(S.extraMax)+'」にしました'); render();
+  S.extraLim=v; save(); toast('追加練習の上限を「'+extraLabel(S.extraLim)+'」にしました'); render();
 }
 
 /* ---------- おうちの人への送信（GitHub Pages で使う時だけ） ---------- */
