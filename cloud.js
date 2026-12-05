@@ -173,17 +173,27 @@ function watch(key){
     }
   }));
 }
-/* ---------- 翌日の問題セット（毎晩コーチが users/{uid}/plans/{日付} に書く） ---------- */
-let planDay='';
+/* ---------- コーチの問題セット（users/{uid}/plans/{日付}） ----------
+   apps[キー]  … 毎晩コーチが書く「きょうのメニュー」→ localStorage 'ai-plan:<キー>'、'ai-plan' イベント
+   extra[キー] … 勉強中にコーチが作り足す「新作セット」→ localStorage 'ai-extra:<キー>'、'ai-extra' イベント
+   今日のドキュメントを見張り（onSnapshot）、作り足されたらすぐアプリに届ける。日付が変わったら見張り直す */
+let planDay='', planUnsub=null;
 function localDay(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-async function loadPlan(){
+function putAi(kind, k, j){
+  if (typeof j!=='string' || rawGet.call(localStorage, kind+':'+k)===j) return;
+  rawSet.call(localStorage, kind+':'+k, j); window.dispatchEvent(new CustomEvent(kind,{detail:{key:k}}));
+}
+function loadPlan(){
   if(!user||reloading) return;
-  const day=localDay(); if(day===planDay) return;
+  const day=localDay(); if(day===planDay && planUnsub) return;
+  if (planUnsub) { planUnsub(); planUnsub=null; }
+  planDay=day;
   try{
-    const doc=await fb.plan(user.uid, day); planDay=day;
-    if(!doc||!doc.apps) return;
-    for(const k of KEYS){ const j=doc.apps[k]; if(typeof j==='string'){ rawSet.call(localStorage,'ai-plan:'+k,j); window.dispatchEvent(new CustomEvent('ai-plan',{detail:{key:k}})); } }
-  }catch(e){ console.warn('[cloud] plan load failed', e); }
+    planUnsub=fb.watchPlan(user.uid, day, doc=>{
+      if(!doc) return;
+      for(const k of KEYS){ putAi('ai-plan', k, doc.apps&&doc.apps[k]); putAi('ai-extra', k, doc.extra&&doc.extra[k]); }
+    });
+  }catch(e){ console.warn('[cloud] plan watch failed', e); planUnsub=null; }
 }
 /* ---------- ログイン必須と、IDごとのページ振り分け ---------- */
 // ID → その子のページ。ここにないID（コーチなど）はどのページでも開ける
@@ -199,6 +209,7 @@ lock();
 
 async function onUser(u){
   unsub.splice(0).forEach(f=>f&&f());
+  if (planUnsub) { planUnsub(); planUnsub=null; }
   user=u;
   if(!u){ goLogin(); return; }
   const id=(u.email||'').split('@')[0].toLowerCase();
@@ -235,7 +246,7 @@ async function start(){
         tx.set(ref(uid,key), {json, rev, at:Date.now(), device:navigator.userAgent.slice(0,120), savedAt:F.serverTimestamp()});
         return {rev};
       }),
-      plan:async(uid,day)=>{ const s=await F.getDoc(F.doc(db,'users',uid,'plans',day)); return s.exists()?s.data():null; },
+      watchPlan:(uid,day,cb)=>F.onSnapshot(F.doc(db,'users',uid,'plans',day), s=>cb(s.exists()?s.data():null), e=>console.warn('[cloud] plan watch', e)),
       watch:(uid,key,cb)=>F.onSnapshot(ref(uid,key), s=>cb(s.exists()?s.data():null), ()=>{}),
     };
     // あいことばの確認（ログイン中のIDで再認証するだけ。ログイン状態は変わらない）
@@ -248,6 +259,7 @@ async function start(){
     // ネットがもどったら未送信分を送る
     addEventListener('online', ()=>{ if(user) KEYS.forEach(k=>{ if(dirty(k)) push(k); }); });
     document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') loadPlan(); });
+    setInterval(()=>{ if(localDay()!==planDay) loadPlan(); }, 60000);   // 夜をまたいで開きっぱなしのとき
     document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden' && user) Object.keys(timers).forEach(k=>{ clearTimeout(timers[k]); if(dirty(k)) push(k); }); });
   } catch(e) {
     console.warn('[cloud] init failed', e); setBtn('err','オフライン');
