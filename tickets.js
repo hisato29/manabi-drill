@@ -165,7 +165,7 @@
                 : filter==='used' ? us.slice().sort((x,y)=>y.used-x.used)
                 : un.slice().sort((x,y)=>y.got-x.got).concat(us.slice().sort((x,y)=>y.used-x.used));
     const c = cfg(S);
-    const empty = filter==='used' ? 'まだ使った券はないよ。' : a.length ? '未使用の券はないよ。ガチャでねらおう！' : (c.on && c.rate ? 'ガチャを回すと、ときどき延長券が出るよ！' : 'いまは延長券はお休み中です。');
+    const empty = filter==='used' ? 'まだ使った券はないよ。' : a.length ? '未使用の券はないよ。ガチャやボス戦でねらおう！' : (c.on && c.rate ? 'ガチャを回すと、ときどき延長券が出るよ！' : 'いまは延長券はお休み中です。');
     return `<section id="tk-sec" aria-label="スクリーンタイム延長券">
       <div class="tk-h"><h2>スクリーンタイム延長券</h2><span class="tk-sum">未使用 <b>${un.length}</b>枚（合計 <b>${esc(total(un))}</b>）・使用済み ${us.length}枚</span></div>
       <div class="tk-tabs" role="group" aria-label="表示する券">${[['unused',`未使用（${un.length}）`],['used',`使用済み（${us.length}）`],['all','ぜんぶ']].map(([k,l])=>`<button type="button" data-tk-filter="${k}" aria-pressed="${filter===k}">${l}</button>`).join('')}</div>
