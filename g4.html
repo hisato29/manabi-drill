@@ -286,9 +286,8 @@ td.num,th.num{text-align:right}
 const CONFIG = {
   child: 'g4',            // 保存キー。中1版は別キー
   reportUrl: 'https://script.google.com/macros/s/AKfycbyqtst0k1PgYfKjgdpvdhFIUyMeK_Ke6KGX0l6GX9k72aoPNHbDtn7F0ZfNB9GM2vI/exec',          // Google Apps Script のURL（空なら送信しない）
-  goalMin: 30,            // 1日の目標時間（分）
-  menuN: 15,              // 算数・国語のメニューの問題数
-  sideN: 10               // 理科・社会のメニューの問題数（4教科で合計50問。選択式が中心なので理科・社会は短め）
+  goalMin: 40,            // 1日の目標時間（分）。理科・社会を足したので30→40（2026-12-12 hisato 決定）
+  menuN: {math:15, ja:15, sci:10, soc:10}   // 教科ごとのメニューの問題数（4教科で合計50問 ≒ 40分。理科・社会は選択式が中心なので短め）
 };
 
 /* ---------- 小さな道具 ---------- */
@@ -344,7 +343,7 @@ const SUBJ = {math:{name:'算数',mark:'算',cls:'subj-math',list:MATH}, ja:{nam
   sci:{name:'理科',mark:'理',cls:'subj-sci',list:SCI}, soc:{name:'社会',mark:'社',cls:'subj-soc',list:SOC}};
 const SUBJS = Object.keys(SUBJ);
 const ALL_UNITS = [...MATH,...JA,...SCI,...SOC];
-const menuN = subj => (subj==='sci'||subj==='soc') ? CONFIG.sideN : CONFIG.menuN;
+const menuN = subj => CONFIG.menuN[subj] || 8;
 const SK = {}; MATH.forEach(s=>SK[s.id]={...s,subj:'math'}); JA.forEach(s=>SK[s.id]={...s,subj:'ja'});
 SCI.forEach(s=>SK[s.id]={...s,subj:'sci'}); SOC.forEach(s=>SK[s.id]={...s,subj:'soc'});
 const schoolIdx = mon => (mon + 8) % 12;   // 4月=0 … 3月=11
@@ -617,7 +616,7 @@ function isWeak(id){ const a=acc(id); return (a!==null && a<.7 && S.skills[id].r
 /* ---------- 今日のメニュー（前日までの結果から作る） ---------- */
 function buildMenu(subj){
   const N=menuN(subj), qs=[], used=new Set(), today=dayKey(), yest=addDays(today,-1);
-  const pend = S.mistakes.filter(m=>m.subj===subj && m.day<today).sort((a,b)=>b.day.localeCompare(a.day)).slice(0,4);
+  const pend = S.mistakes.filter(m=>m.subj===subj && m.day<today).sort((a,b)=>b.day.localeCompare(a.day)).slice(0,Math.min(4,N-3));
   pend.forEach(m=>qs.push({...m.q, tag:m.day===yest?'きのうのまちがい':'まちがいのやり直し', mid:m.id}));
   const pool = learned(subj);
   const weak = pool.filter(id=>acc(id)!==null && acc(id)<.75).sort((a,b)=>acc(a)-acc(b)).slice(0,2);
@@ -663,7 +662,7 @@ function ensurePlan(){
     if (any){ S.plan={day:today, ai:ai.date, message:String(ai.message||''), reasons:(ai.reasons||[]).map(String).slice(0,5), parentNote:String(ai.parentNote||'')};
       SUBJS.forEach(k=>S.plan[k]={qs:got[k]||buildMenu(k),done:false,score:null}); return; }
   }
-  const stale = P && P.day===today && !P.ai && none && P.math && P.math.qs.length!==CONFIG.menuN;
+  const stale = P && P.day===today && !P.ai && none && P.math && P.math.qs.length!==menuN('math');
   if (fresh || stale){ S.plan={day:today}; SUBJS.forEach(k=>S.plan[k]={qs:buildMenu(k),done:false,score:null}); return; }
   // 教科がふえる前に作った今日のメニューには、足りない教科を足す（全部終わった日はそのまま）
   if (!S.plan.sentDone) SUBJS.forEach(k=>{ if (!S.plan[k]) S.plan[k]={qs:buildMenu(k),done:false,score:null}; });
@@ -950,7 +949,7 @@ function renderSettings(){
     <label for="set-unit">いま学校で習っている算数の単元<select id="set-unit">${MATH.map(s=>`<option value="${s.id}" ${s.id===cu?'selected':''}>${esc(s.name)}（${s.mon}月ごろ）</option>`).join('')}</select></label>
     <label for="set-taunt">まちがえたときのライバルの煽り<select id="set-taunt">${[['strong','つよめ'],['normal','ふつう'],['soft','やさしい（はげますだけ）'],['off','なし']].map(([v,l])=>`<option value="${v}" ${S.taunt===v?'selected':''}>${l}</option>`).join('')}</select></label>
     <label class="row" for="set-sound"><input type="checkbox" id="set-sound" ${S.sound?'checked':''}>正解の音を鳴らす</label>
-    <p class="note">「いまの単元」を選ぶと、それより前の単元が「おさらい」に入り、後の単元は「これから」になります。単元の順番は教育出版「小学算数4」の年間指導計画にそろえています（折れ線グラフ・整理のしかた・変わり方は未収録）。国語は光村図書の4年で習う漢字・言葉を中心にしています。理科・社会は学習指導要領にそった4年の内容で、今の月までに習うことが多い単元から出します（学校によって順番がちがうので、ずれていたら教えてください）。社会の「県内の特色ある地域」は、どの県でも使える伝統工芸の問題にしています。</p>
+    <p class="note">「いまの単元」を選ぶと、それより前の単元が「おさらい」に入り、後の単元は「これから」になります。単元の順番は教育出版「小学算数4」の年間指導計画にそろえています（折れ線グラフ・整理のしかた・変わり方は未収録）。国語は光村図書の4年で習う漢字・言葉を中心にしています。理科は川崎市で使っている啓林館「わくわく理科4」、社会は教育出版「小学社会4」の年間指導計画をめやすに、今の月までに習う単元から出します（学校によって順番がちがうので、ずれていたら教えてください）。社会の「県内の特色ある地域」は、どの県でも使える伝統工芸の問題にしています。</p>
     <p class="note">記録はこのパソコンのブラウザに保存しています${storageOk?'':'（いまは保存できない状態です）'}。ブラウザの履歴を消すと記録も消えます。</p>
   </div></section>
   <section class="card" style="margin-top:16px;display:flex;flex-direction:column;gap:10px"><h2 style="font-size:18px">おうちの人の設定</h2>
