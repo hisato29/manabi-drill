@@ -3,7 +3,7 @@
    - ガチャの景品は「そうび」（武器／防具＝たて・あたま・からだ／アクセサリー）。小4・中1で同じリスト
    - 主人公のレベルは「正解した問題の数」(S.totalOk) で上がる。勉強するほど強くなる
    - そうびをつけると、こうげき・まもり・HP が上がる。同じそうびが重なると「強化」(+1〜+5)
-   - ボスは10体。1日3回まで挑戦。コマンド（こうげき・ためる・ぼうぎょ・かいふく）をえらぶターン制。勝つとコイン、ごくまれにスクリーンタイム延長券（1日1枚まで）
+   - ボスは10体。1日3回まで挑戦。コマンド（こうげき・ためる・ぼうぎょ・かいふく）をえらぶターン制。勝つとコインに加えて、1時間以上のスクリーンタイム延長券とSR以上の武器が必ずもらえる（そのボスをはじめてたおしたときだけ）
    - データは保存データの S.gear（持っている数）・S.equip（つけているそうび）・S.boss（ボス戦の記録）
      → cloud.js でそのままクラウド同期される
    使い方（各アプリ側）:
@@ -15,13 +15,15 @@
      Gear.section(S)              主人公・ボス・そうび一覧（ガチャ画面に置く）
      Gear.reportLine(S)           おうちの人向けの1行
    ※ URはガチャでは0.1%（天井なし）。延長券1枚と交換でも「つけているそうびの1つ上のレア度」がもらえる（Gear.exchange）
+   ※ LR（レジェンド）＝URの上の最高ランク。ガチャ0.01%（天井なし）だけで手に入る。延長券との交換やボスのごほうびでは出ない（2026-12-06 hisato「URの更に上のティア」、2026-12-11「交換なし」）
    ※ そうびの id は「部位の頭文字＋番号＋属性」。リストの並びを変えると id が変わるので、追加は各部位の末尾へ
    ========================================================= */
 (function(){
   'use strict';
-  const RARS = ['N','R','SR','SSR','UR'];   // UR はガチャ0.1%（天井なし）か、延長券との交換で手に入る
-  const RCOL = {N:'#5b8fc7', R:'#3fa86a', SR:'#d9a21b', SSR:'#c04fd6', UR:'#ff3d5a'};
-  const BACK = {N:2, R:4, SR:8, SSR:20, UR:40};          // だぶりのコイン返し（ガチャのルールと同じ）
+  const RARS = ['N','R','SR','SSR','UR','LR'];   // UR はガチャ0.1%、LR はガチャ0.01%（どちらも天井なし）か、延長券との交換で手に入る
+  const RCOL = {N:'#5b8fc7', R:'#3fa86a', SR:'#d9a21b', SSR:'#c04fd6', UR:'#ff3d5a', LR:'#f2e2a8'};
+  const BACK = {N:2, R:4, SR:8, SSR:20, UR:40, LR:100};
+  // だぶりのコイン返し（ガチャのルールと同じ）
   const SLOTS = [
     {k:'w', name:'武器',   stat:'こうげき'},
     {k:'s', name:'たて',   stat:'まもり'},
@@ -37,7 +39,7 @@
     {k:'g', pre:'ゲイル・',   name:'かぜ',     c:'#3fe08a', l:'#c8ffe0', d:'#0a5a32'},
   ];
   const EK = Object.fromEntries(ELEM.map(e=>[e.k,e]));
-  // [部位, レア度, 名前, 絵の形, つよさ, せつめい]  ※各部位 N9・R6・SR3・SSR2・UR1 × 属性4 ＝ 84種、5部位で420種（URはガチャ0.1%か延長券との交換）
+  // [部位, レア度, 名前, 絵の形, つよさ, せつめい]  ※各部位 N9・R6・SR3・SSR2・UR1・LR1 × 属性4 ＝ 88種、5部位で440種（URはガチャ0.1%、LRは0.01%か延長券との交換）。LRは各部位の末尾（22番目）
   const BASE = `w|N|ブロンズソード|sword|5|青銅をきたえた片手剣。旅立ちの一本。
 w|N|アイアンダガー|dagger|6|すばやく連続で切りつけられる短剣。
 w|N|ハンドアックス|axe|6|片手でふるえる小型のおの。
@@ -59,6 +61,7 @@ w|SR|アークメイジロッド|staff|36|大魔導士だけが使いこなせ�
 w|SSR|アストラルブレード|great|58|星の力を刃に宿した、伝説の大剣。
 w|SSR|セイクリッドセイバー|sword|62|学びを重ねた者にだけ応える、聖なる剣。
 w|UR|オリジンブレード|great|96|世界がはじまったときの光から生まれたという剣。
+w|LR|ゼニスブレード|great|144|すべての試練をこえた者の手にだけ現れる、頂点の剣。
 s|N|ウッドシールド|round|4|木の板を鉄でふちどった盾。
 s|N|レザーシールド|round|5|なめし革をはった軽い盾。
 s|N|バックラー|round|6|小さく動かしやすい、受け流し用の盾。
@@ -80,6 +83,7 @@ s|SR|オーロラシールド|mirror|35|オーロラのように光がゆらめ�
 s|SSR|セイクリッドシールド|tower|56|聖なる光で、あらゆる攻撃をはばむ。
 s|SSR|フェニックスシールド|kite|60|不死鳥の羽をかたどった、伝説の盾。
 s|UR|オリジンウォール|tower|92|どんな大技もはね返す、はじまりの光の大盾。
+s|LR|ゼニスイージス|tower|138|星々の守りを一枚にきたえた、頂点の大盾。
 h|N|レザーフード|hood|4|旅人が使う、革のフード。
 h|N|バンダナ|bandana|4|額にきつくしめて、気合いを入れる。
 h|N|ハチガネ|band|5|額を守る鉄板つきのはちまき。
@@ -101,6 +105,7 @@ h|SR|ヴァルキリーヘルム|knight|34|翼のかざりがついた、戦乙�
 h|SSR|キングスクラウン|crown|55|王者だけがかぶることを許された冠。
 h|SSR|セイクリッドヘルム|knight|58|聖なる光をまとう、伝説のかぶと。
 h|UR|オリジンクラウン|crown|90|すべての知恵を見通すといわれる、はじまりの冠。
+h|LR|ゼニスクラウン|crown|135|学びの頂にたどり着いた者だけがかぶれる冠。
 b|N|トラベラーベスト|tunic|4|動きやすい旅人の服。
 b|N|レザーアーマー|armor|5|革を重ねた軽いよろい。
 b|N|クロスアーマー|tunic|4|布を何層にもぬい合わせた服。
@@ -122,6 +127,7 @@ b|SR|シャドウコート|coat|36|影の力を宿す、漆黒のコート。
 b|SSR|セイクリッドアーマー|plate|57|聖なる光に守られた、伝説のよろい。
 b|SSR|スターダストクローク|cape|55|星くずを織りこんだマント。夜空のようにまたたく。
 b|UR|オリジンアーマー|plate|94|はじまりの光をよろいにした、究極の守り。
+b|LR|ゼニスアーマー|plate|141|夜明けの光をまとう、頂点のよろい。
 a|N|アミュレット|amulet|4|身を守る力が宿るお守り。
 a|N|アイアンリング|ring|4|鉄のシンプルな指輪。
 a|N|ストーンペンダント|pendant|4|魔力をおびた石のペンダント。
@@ -142,7 +148,8 @@ a|SR|ギャラクシーペンダント|pendant|34|中に小さな銀河がうず
 a|SR|エンジェルウィング|wing|35|せなかにつけると、体が羽のように軽くなる。
 a|SSR|セージオーブ|orb|56|学んだすべてが光となって集まった宝珠。
 a|SSR|ヒーローズエンブレム|medal|58|真の英雄にだけおくられる紋章。
-a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶になったもの。`.split('\n').map(l=>{ const [s,r,name,type,pw,desc]=l.split('|'); return {s,r,name,type,pw:+pw,desc}; });
+a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶になったもの。
+a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの星になった宝珠。`.split('\n').map(l=>{ const [s,r,name,type,pw,desc]=l.split('|'); return {s,r,name,type,pw:+pw,desc}; });
 
   const LIST = [], BY = {};
   { const idx = {}; BASE.forEach(b=>{ idx[b.s]=(idx[b.s]||0)+1; const n=String(idx[b.s]).padStart(2,'0');
@@ -165,7 +172,11 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
   ];
   const BOSS_TRIES = 3;        // 1日に挑戦できる回数
   // 属性：武器の属性がボスの弱点（wk）なら与えるダメージ1.5倍、耐性（rs）なら0.5倍（WEAK・RESIST はボス戦のところ）
-  const BOSS_TK_PCT = 5;       // 勝ったときに延長券が出る確率（%）。1日1枚まで
+  // 勝ったときのごほうび（2026-12-06 hisato「ボスを倒したら必ず延長券1時間以上とSR以上の武器」）
+  // 延長券はボスのレア度（tk）の券。ただし時間は最低1時間（BOSS_TK_MIN）。武器は SR / SSR / UR をガチャと同じ比率で
+  // ごほうび（延長券＋武器）は、そのボスをはじめてたおしたときだけ（2026-12-11 hisato「初めて倒した時だけ」）
+  const BOSS_TK_MIN = 60;      // ボスの延長券の最低時間（分）
+  const BOSS_WPN = [['SR',10],['SSR',2],['UR',0.1]];
 
   let app = {get:()=>({}), save:()=>{}, toast:()=>{}, render:()=>{}, coins:()=>{}};
   let ui = {slot:'w', rar:'all', own:false};
@@ -309,9 +320,11 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
   function iconG(g, u){ return (ICON[g.type] || ICON.round)(u); }
   function svg(g, size){
     const u = 'gi' + (++UID), e = EK[g.e];
-    const sp = g.r==='SSR' || g.r==='UR' ? `<path d="M86 4 l2.5 7 l7 2.5 l-7 2.5 l-2.5 7 l-2.5 -7 l-7 -2.5 l7 -2.5z M10 74 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z" fill="#fff" opacity=".95"/>`
+    const lr = g.r==='LR' ? `<g class="gr-lr" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="url(#${u}lr)"/><g class="gr-lrr" style="transform-origin:50px 50px">${Array.from({length:12},(_,k)=>`<path d="M50 50 L${50+48*Math.cos((k*30-4)*Math.PI/180)} ${50+48*Math.sin((k*30-4)*Math.PI/180)} L${50+48*Math.cos((k*30+4)*Math.PI/180)} ${50+48*Math.sin((k*30+4)*Math.PI/180)}Z" fill="#fff3c8" opacity="${k%2?.18:.32}"/>`).join('')}<circle cx="50" cy="50" r="44" fill="none" stroke="#f2e2a8" stroke-width="1.2" stroke-dasharray="2 4" opacity=".8"/></g></g>` : '';
+    const sp = g.r==='LR' ? `<path d="M86 4 l2.5 7 l7 2.5 l-7 2.5 l-2.5 7 l-2.5 -7 l-7 -2.5 l7 -2.5z M10 74 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z M14 6 l1.6 4.4 l4.4 1.6 l-4.4 1.6 l-1.6 4.4 l-1.6 -4.4 l-4.4 -1.6 l4.4 -1.6z M88 80 l1.6 4.4 l4.4 1.6 l-4.4 1.6 l-1.6 4.4 l-1.6 -4.4 l-4.4 -1.6 l4.4 -1.6z" fill="#fffbe6" opacity=".95"/>`
+           : g.r==='SSR' || g.r==='UR' ? `<path d="M86 4 l2.5 7 l7 2.5 l-7 2.5 l-2.5 7 l-2.5 -7 l-7 -2.5 l7 -2.5z M10 74 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z" fill="#fff" opacity=".95"/>`
            : g.r==='SR' ? `<path d="M86 4 l2.5 7 l7 2.5 l-7 2.5 l-2.5 7 l-2.5 -7 l-7 -2.5 l7 -2.5z" fill="#fff" opacity=".9"/>` : '';
-    return `<svg class="gr-ico" width="${size||64}" height="${size||64}" style="width:${size||64}px;height:${size||64}px;flex:none;overflow:visible" viewBox="0 0 100 100" aria-hidden="true">${defs(u,e)}${iconG(g,u)}${sp}</svg>`;
+    return `<svg class="gr-ico" width="${size||64}" height="${size||64}" style="width:${size||64}px;height:${size||64}px;flex:none;overflow:visible" viewBox="0 0 100 100" aria-hidden="true">${defs(u,e)}${g.r==='LR'?`<defs><radialGradient id="${u}lr"><stop offset="0" stop-color="#fffbe6" stop-opacity=".9"/><stop offset=".45" stop-color="#f2e2a8" stop-opacity=".45"/><stop offset="1" stop-color="#f2e2a8" stop-opacity="0"/></radialGradient></defs>`:''}${lr}${iconG(g,u)}${sp}</svg>`;
   }
 
   // 主人公：等身の高いファンタジーRPGの剣士。つけているそうびが見た目に出る
@@ -469,10 +482,11 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
   function winRate(h, bo, pol){ let w=0; let a=12345; const r=()=>{ a=(a*1103515245+12345)&0x7fffffff; return a/0x7fffffff; }; for (let i=0;i<200;i++) if (sim(h,bo,r,pol).win) w++; return w/200; }
   function unlocked(S, i){ return i===0 || !!S.boss.beat[BOSSES[i-1].id]; }
 
+  // ボスの延長券は「ガチャで延長券を出す」の設定に関係なく必ず出す。時間は親設定のそのレア度の時間、ただし最低1時間（無制限はそのまま）
   function giveTicket(S, r){
-    if (!window.Tickets || !Tickets.cfg) return null;
-    const c = Tickets.cfg(S); if (!c.on || !c.min[r]) return null;
-    const t = {id: Date.now().toString(36) + Math.random().toString(36).slice(2,7), r, min: c.min[r], got: Date.now(), used: 0, src: 'boss'};
+    const c = window.Tickets && Tickets.cfg ? Tickets.cfg(S) : {min:{}};
+    let m = c.min[r] || 0; if (m >= 0 && m < BOSS_TK_MIN) m = BOSS_TK_MIN;
+    const t = {id: Date.now().toString(36) + Math.random().toString(36).slice(2,7), r, min: m, got: Date.now(), used: 0, src: 'boss'};
     if (!Array.isArray(S.tickets)) S.tickets = [];
     S.tickets.push(t); return t;
   }
@@ -498,18 +512,31 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
     const h = stats(S), B = newBattle(h, bo, Math.random);
     showBattle(S, i, h, bo, B);
   }
+  function giveWeapon(S){
+    let x = Math.random() * BOSS_WPN.reduce((a,w)=>a+w[1],0), r = 'SR';
+    for (const [k,w] of BOSS_WPN){ if ((x -= w) < 0){ r = k; break; } }
+    const g = pick(LIST.filter(y=>y.s==='w' && y.r===r));
+    const isNew = !S.gear[g.id];
+    S.gear[g.id] = (S.gear[g.id]||0) + 1;
+    let back = 0; if (!isNew){ back = BACK[r]; S.coins = (S.coins||0) + back; }
+    if (!S.equip.w) S.equip.w = g.id;
+    return {g, isNew, back};
+  }
   function finish(S, i, bo, B){
-    let coins = 0, t = null, first = false;
+    let coins = 0, t = null, first = false, wp = null;
     if (B.win){
       first = !S.boss.beat[bo.id];
       S.boss.beat[bo.id] = (S.boss.beat[bo.id]||0) + 1;
       coins = (i+1)*5 + (first ? (i+1)*30 : 0);
       S.coins = (S.coins||0) + coins;
-      if (!S.boss.tk && Math.random()*100 < BOSS_TK_PCT){ t = giveTicket(S, bo.tk); if (t) S.boss.tk = 1; }
+      if (first){
+        t = giveTicket(S, bo.tk === 'N' ? 'R' : bo.tk);   // 1時間に満たないNの券は、R（ふつうは1時間）の券にする
+        wp = giveWeapon(S);
+      }
     }
     S.boss.last = {id:bo.id, win:B.win, at:Date.now()};
     app.save();
-    return {coins, t, first};
+    return {coins, t, first, wp};
   }
   function evText(e, bo){
     if (e.who==='h'){
@@ -572,7 +599,7 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
       if (B.win) $('#gr-bf').innerHTML = bossSVG(bo,120,true);
       const left = BOSS_TRIES - S.boss.tries;
       $('#gr-end').innerHTML = (B.win
-        ? `<h3 class="win">${esc(bo.name)}をたおした！</h3><p>${B.t+1}ターンで勝利！ コイン +${rw.coins}${rw.first?'（はじめてたおしたボーナスつき）':''}</p>${rw.t?`<p class="tk">スクリーンタイム延長券（${window.Tickets?Tickets.label(rw.t.min):''}）をゲット！</p>`:''}`
+        ? `<h3 class="win">${esc(bo.name)}をたおした！</h3><p>${B.t+1}ターンで勝利！ コイン +${rw.coins}${rw.first?'（はじめてたおしたボーナスつき）':''}</p>${rw.t?`<p class="gr-tk">🎟 スクリーンタイム延長券（${window.Tickets?Tickets.label(rw.t.min):''}）をゲット！</p>`:''}${rw.wp?`<div class="gr-wp" style="--rc:${RCOL[rw.wp.g.r]}">${svg(rw.wp.g,72)}<div><b style="color:${RCOL[rw.wp.g.r]}">${rw.wp.g.r}${rw.wp.isNew?'　NEW!':''}</b><br>${esc(rw.wp.g.name)}をゲット！${rw.wp.isNew?'':`<br><span class="sm">もう持っていたので強化！ コイン +${rw.wp.back}</span>`}</div></div>`:(B.win?`<p class="sm">ごほうび（延長券・武器）は、はじめてたおしたときだけ。次のボスをめざそう！</p>`:'')}`
         : `<h3 class="lose">${B.ran?'にげだした…':B.timeout?'たおしきれなかった…':'まけてしまった…'}</h3><p>大技はぼうぎょ、ボスが守ったりためたりするときは「ためる」がコツ。勉強してレベルを上げ、そうびを強くしてまた挑戦しよう！</p>`)
         + `<p class="sm">きょう挑戦できるのは あと${left}回</p><button class="gr-close" id="gr-close">とじる</button>`;
       if (B.win && app.fanfare) app.fanfare();
@@ -588,13 +615,14 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
 
   /* ---------- 延長券 → そうび交換 ----------
      未使用の延長券1枚と引きかえに、えらんだ部位で「いまつけているそうびより1つ上のレア度」のそうびがもらえる（何もつけていなければR）。
-     属性は自分でえらべる。URはここでしか手に入らない。使った券は「使用済み」になり、t.ex に交換したそうびの id が入る */
-  function nextRar(S, slot){ const g = BY[S.equip[slot]]; if (!g) return 'R'; return RARS[Math.min(RARS.length-1, RARS.indexOf(g.r)+1)]; }
+     属性は自分でえらべる。交換で上がるのはURまで（LRはガチャだけ）。LRをつけている部位は交換できない。使った券は「使用済み」になり、t.ex に交換したそうびの id が入る */
+  function nextRar(S, slot){ const g = BY[S.equip[slot]]; if (!g) return 'R'; return RARS[Math.min(RARS.indexOf('UR'), RARS.indexOf(g.r)+1)]; }
   const freeTickets = S => (Array.isArray(S.tickets) ? S.tickets : []).filter(t=>!t.used).sort((a,b)=>(a.min<0?1e9:a.min)-(b.min<0?1e9:b.min));
   const tkLabel = t => window.Tickets && Tickets.label ? Tickets.label(t.min) : (t.min<0 ? '無制限' : t.min+'分');
+  const isLR = (S, slot) => { const g = BY[S.equip[slot]]; return !!g && g.r==='LR'; };
   function exchange(S, tid, slot, e){
     st(S);
-    const t = freeTickets(S).find(x=>x.id===tid); if (!t || !SK[slot] || !EK[e]) return null;
+    const t = freeTickets(S).find(x=>x.id===tid); if (!t || !SK[slot] || !EK[e] || isLR(S, slot)) return null;
     const r = nextRar(S, slot), g = pick(LIST.filter(x=>x.s===slot && x.r===r && x.e===e));
     const isNew = !S.gear[g.id];
     S.gear[g.id] = (S.gear[g.id]||0) + 1;
@@ -606,17 +634,17 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
   let xs = null;
   function exHTML(S){
     const tk = freeTickets(S); if (!tk.find(t=>t.id===xs.tid)) xs.tid = tk[0] ? tk[0].id : null;
-    const cur = BY[S.equip[xs.slot]], r = nextRar(S, xs.slot);
+    const cur = BY[S.equip[xs.slot]], r = nextRar(S, xs.slot), lr = isLR(S, xs.slot), ok = xs.tid && !lr;
     return `<div class="gr-xbox"><h3>延長券でそうび交換</h3>
-      <p class="gr-muted">延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえるよ。URはガチャではめったに出ない最高ランク！ 使った券は「使用済み」になって、もうスクリーンタイムには使えないよ。</p>
+      <p class="gr-muted">延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえるよ。交換で上がるのはURまで（最高ランクの<b style="color:${RCOL.LR}">LR</b>はガチャだけ）。使った券は「使用済み」になって、もうスクリーンタイムには使えないよ。</p>
       <div class="gr-xl">1. 部位をえらぶ</div>
-      <div class="gr-tabs">${SLOTS.map(s=>{ const g=BY[S.equip[s.k]]; return `<button data-x-slot="${s.k}" aria-pressed="${xs.slot===s.k}">${s.name}（${g?g.r:'なし'}→${nextRar(S,s.k)}）</button>`; }).join('')}</div>
+      <div class="gr-tabs">${SLOTS.map(s=>{ const g=BY[S.equip[s.k]]; return `<button data-x-slot="${s.k}" aria-pressed="${xs.slot===s.k}">${s.name}（${g?g.r:'なし'}→${g&&g.r==='LR'?'交換不可':nextRar(S,s.k)}）</button>`; }).join('')}</div>
       <div class="gr-xl">2. 属性をえらぶ</div>
       <div class="gr-tabs">${ELEM.map(e=>`<button data-x-e="${e.k}" aria-pressed="${xs.e===e.k}" style="--ec:${e.c}">${e.name}</button>`).join('')}</div>
       <div class="gr-xl">3. 使う券をえらぶ</div>
       <div class="gr-tabs">${tk.length ? tk.map(t=>`<button data-x-tk="${t.id}" aria-pressed="${xs.tid===t.id}">${t.r}・${esc(tkLabel(t))}</button>`).join('') : '<span class="gr-muted">未使用の延長券がないよ</span>'}</div>
-      <p class="gr-xsum">${SK[xs.slot].name}：${cur?esc(cur.name)+'（'+cur.r+'）':'なし'} → <b style="color:${RCOL[r]}">${r}</b> の${EK[xs.e].name}のそうび${r==='UR'&&cur&&cur.r==='UR'?'（URどうしなら強化に使える）':''}</p>
-      <div class="gr-xbtns"><button class="gr-close" data-x-go ${xs.tid?'':'disabled'}>券を1枚使って交換する</button><button class="gr-skip" data-x-close>やめる</button></div></div>`;
+      <p class="gr-xsum">${lr?`${SK[xs.slot].name}は最高ランクのLRをつけているので、交換できないよ`:`${SK[xs.slot].name}：${cur?esc(cur.name)+'（'+cur.r+'）':'なし'} → <b style="color:${RCOL[r]}">${r}</b> の${EK[xs.e].name}のそうび${r==='UR'&&cur&&cur.r==='UR'?'（URどうしなら強化に使える）':''}`}</p>
+      <div class="gr-xbtns"><button class="gr-close" data-x-go ${ok?'':'disabled'}>券を1枚使って交換する</button><button class="gr-skip" data-x-close>やめる</button></div></div>`;
   }
   function openExchange(){
     const S = st(app.get()); if (battle) return;
@@ -698,12 +726,16 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
 .gr-msg{background:linear-gradient(180deg,#26346a,#0e1430);border:2px solid #e8ecf8;border-radius:8px;box-shadow:0 0 0 2px #05070c;padding:10px 14px;display:flex;flex-direction:column;gap:6px}
 .gr-say{margin:0;font-size:13px;color:#ffd0d8;font-style:italic}
 .gr-log{min-height:5.2em;font-size:13px;display:flex;flex-direction:column;gap:2px}.gr-log div{color:#e8ecf8}.gr-log div.b{color:#ffb0b0}.gr-log div:first-child{font-weight:900}
-.gr-end{text-align:center}.gr-end:empty{display:none}.gr-end h3{font-size:22px;margin:0;letter-spacing:.08em}.gr-end .win{color:#f3e3b0;text-shadow:0 0 12px #c89a2a}.gr-end .lose{color:#ffb0b0}.gr-end p{margin:4px 0}.gr-end .tk{color:#f3e3b0;font-weight:900}.gr-end .sm{font-size:12px;color:#a8b0cc}
+.gr-end{text-align:center}.gr-end:empty{display:none}.gr-end h3{font-size:22px;margin:0;letter-spacing:.08em}.gr-end .win{color:#f3e3b0;text-shadow:0 0 12px #c89a2a}.gr-end .lose{color:#ffb0b0}.gr-end p{margin:4px 0}.gr-end .gr-tk{display:block;width:fit-content;max-width:100%;box-sizing:border-box;margin:6px auto;padding:6px 14px;border-radius:10px;border:1px dashed #f3e3b0;background:rgba(200,154,42,.18);color:#f3e3b0;font-weight:900}.gr-end .sm{font-size:12px;color:#a8b0cc}.gr-wp{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px auto;padding:6px 12px;border-radius:10px;border:1px solid var(--rc);background:radial-gradient(circle at 20% 50%,color-mix(in srgb,var(--rc) 30%,transparent),rgba(5,7,12,.6) 70%);text-align:left;width:fit-content;max-width:100%}
 .gr-skip,.gr-close{font:inherit;font-weight:900;letter-spacing:.1em;border-radius:4px;padding:8px 18px;border:1px solid #c8d0e8;background:rgba(5,7,12,.6);color:#f4f1ff;cursor:pointer;align-self:center}
 .gr-close{background:linear-gradient(180deg,#f3e3b0,#c89a2a);border-color:#f3e3b0;color:#1a1408}
 
 .gr-it.UR{border-color:transparent;border-width:2px;background:radial-gradient(circle at 50% 30%,rgba(255,80,110,.45),#0a0e1c 72%) padding-box,conic-gradient(from 0deg,#fff3c0,#ff3d5a,#ffd23a,#fff,#ff3d5a,#fff3c0) border-box;box-shadow:0 0 14px rgba(255,61,90,.55)}
 .gr-it.UR .r{color:#ffd0d8}
+.gr-it.LR{border-color:transparent;border-width:2px;background:radial-gradient(circle at 50% 30%,rgba(255,240,190,.5),#0a0e1c 72%) padding-box,conic-gradient(from 0deg,#fffbe6,#f2e2a8,#8a7a4a,#fffbe6,#c8d0e8,#f2e2a8,#fffbe6) border-box;box-shadow:0 0 14px rgba(242,226,168,.75)}
+.gr-it.LR .r{color:#fffbe6;text-shadow:0 0 6px #f2e2a8}
+.gr-lrr{animation:grlr 12s linear infinite}@keyframes grlr{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.gr-lrr{animation:none}}
 .gr-intent{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline;padding:8px 12px;border-radius:8px;border:2px solid #4a5474;background:rgba(5,7,12,.75)}
 .gr-intent span{font-size:11px;color:#a8b0cc;grid-row:span 2}.gr-intent b{font-size:17px;letter-spacing:.06em}.gr-intent small{font-size:12px;color:#c8d0e8}
 .gr-intent.charge,.gr-intent.smash{border-color:#ff5a36;box-shadow:0 0 12px rgba(255,90,54,.5)}.gr-intent.charge b,.gr-intent.smash b{color:#ffb08a}
@@ -753,19 +785,19 @@ a|UR|オリジンハート|orb|92|努力を重ねた者の心が、光の結晶�
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>ボスと戦う</h3>
-        <p class="gr-muted" style="margin:0">ボスはとても強い！ たくさん勉強してレベルを上げ、そうびを整えてから挑もう。戦いは毎ターン「こうげき・ためる・ぼうぎょ・かいふく」からえらぶ。ボスのようすを見て、大技にはぼうぎょ、ボスが守ったりためたりしているときは自分もためるのがコツ（6体目からは、ようすがかくれることもある）。きょう挑戦できるのは <b>あと${left}回</b>（1日${BOSS_TRIES}回）。ボスには弱点の属性がある！ 武器の属性が弱点ならダメージ1.5倍、耐性なら半分。相手に合わせて武器をつけかえよう。勝つとコイン、ごくまれに（${BOSS_TK_PCT}%・1日1枚まで）スクリーンタイム延長券が出るよ。</p>
+        <p class="gr-muted" style="margin:0">ボスはとても強い！ たくさん勉強してレベルを上げ、そうびを整えてから挑もう。戦いは毎ターン「こうげき・ためる・ぼうぎょ・かいふく」からえらぶ。ボスのようすを見て、大技にはぼうぎょ、ボスが守ったりためたりしているときは自分もためるのがコツ（6体目からは、ようすがかくれることもある）。きょう挑戦できるのは <b>あと${left}回</b>（1日${BOSS_TRIES}回）。ボスには弱点の属性がある！ 武器の属性が弱点ならダメージ1.5倍、耐性なら半分。相手に合わせて武器をつけかえよう。勝つとコインに加えて、<b>1時間以上のスクリーンタイム延長券</b>と<b>SR以上の武器</b>が必ずもらえる！（そのボスをはじめてたおしたときだけ）</p>
         <div class="gr-boss">${BOSSES.map((bo,i)=>{ const un=unlocked(S,i), bt=S.boss.beat[bo.id]; const wr=un?winRate(h,bo):0;
           const ch = wr>=.9?'楽勝':wr>=.6?'勝てそう':wr>=.3?'五分五分':wr>0?'きびしい':'今はむり';  // うまく駆け引きしたときの見こみ
           return `<div class="gr-bo ${un?'':'lock'} ${bt?'beat':''}">${un?bossSVG(bo,80):`<svg viewBox="0 0 200 200" width="80" height="80"><text x="100" y="135" text-anchor="middle" font-size="110" fill="currentColor" opacity=".35">？</text></svg>`}<b>${i+1}. ${un?esc(bo.name):'？？？'}</b>${un?`<span>HP ${bo.hp}・こうげき ${bo.atk}・まもり ${bo.def}</span><span class="gr-el">弱点 <i style="--ec:${EK[bo.wk].c}">${EK[bo.wk].name}</i>　耐性 <i style="--ec:${EK[bo.rs].c}">${EK[bo.rs].name}</i></span>${h.ae?`<span class="gr-el">いまの武器：<i style="--ec:${EK[h.ae].c}">${EK[h.ae].name}</i> ${h.ae===bo.wk?'→ ダメージ1.5倍！':h.ae===bo.rs?'→ ダメージ半分…':''}</span>`:''}<span class="gr-chance">勝てる見こみ：${ch}</span><span>（うまく戦ったとき）</span>${bt?`<span>たおした回数 ${bt}</span>`:''}<button class="gr-btn" data-gr-fight="${i}" ${left>0?'':'disabled'}>${left>0?'たたかう':'また明日'}</button>`:'<span>前のボスをたおすと出てくる</span>'}</div>`; }).join('')}</div>
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>延長券でそうび交換</h3>
-        <p class="gr-muted" style="margin:0">スクリーンタイム延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえる（属性もえらべる）。SSRの上の最高ランク<b style="color:${RCOL.UR}">UR</b>はガチャでは0.1%しか出ないけど、ここなら確実に手に入る！</p>
+        <p class="gr-muted" style="margin:0">スクリーンタイム延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえる（属性もえらべる）。SSRの上の<b style="color:${RCOL.UR}">UR</b>はガチャでは0.1%しか出ないけど、ここなら確実に手に入る！</p>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>未使用の延長券 <b class="num">${freeTickets(S).length}</b>枚</span><button class="gr-btn gold" data-gr-ex="1" ${freeTickets(S).length?'':'disabled'}>延長券で交換する</button></div>
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>そうび　<span class="num">${own}</span> / ${LIST.length}</h3>
-        <p class="gr-muted" style="margin:0">ガチャで出たそうびを、タップしてつけかえよう（URはガチャで0.1%、または延長券との交換で手に入る）。同じそうびがまた出ると「強化」されて強くなる（+1〜+5）。</p>
+        <p class="gr-muted" style="margin:0">ガチャで出たそうびを、タップしてつけかえよう（URはガチャで0.1%か延長券との交換、最高ランクのLRはガチャで0.01%だけ）。同じそうびがまた出ると「強化」されて強くなる（+1〜+5）。</p>
         <div class="gr-tabs" role="group" aria-label="部位">${SLOTS.map(s=>`<button data-gr-slot="${s.k}" aria-pressed="${ui.slot===s.k}">${s.name}</button>`).join('')}</div>
         <div class="gr-tabs" role="group" aria-label="レア度">${['all',...RARS].map(r=>`<button data-gr-rar="${r}" aria-pressed="${ui.rar===r}">${r==='all'?'すべて':r}</button>`).join('')}<button data-gr-own="1" aria-pressed="${ui.own}">持っているものだけ</button></div>
         <p class="gr-muted" style="margin:0">${SK[ui.slot].name}：${slotOwn} / ${LIST.filter(g=>g.s===ui.slot).length}種（${SK[ui.slot].stat}が上がる）</p>
