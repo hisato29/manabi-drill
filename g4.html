@@ -8,6 +8,7 @@
 <script type="module" src="cloud.js" data-keys="mainichi-drill-g4"></script>
 <script src="tickets.js"></script>
 <script src="gear.js"></script>
+<script src="g4-scisoc.js"></script>
 </head>
 <body>
 <title>まいにちドリル 4年</title>
@@ -67,7 +68,7 @@ nav.tabs button[aria-current="page"]{background:var(--ink);color:var(--paper);bo
 .menu{position:relative;display:flex;flex-direction:column;gap:12px;overflow:hidden}
 .menu h2{font-size:22px;font-weight:900;display:flex;align-items:center;gap:10px}
 .menu .subj-mark{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:18px;color:#fff;font-weight:900}
-.subj-math{background:#2668a8}.subj-ja{background:#b5473a}
+.subj-math{background:#2668a8}.subj-ja{background:#b5473a}.subj-sci{background:#6b46a8}.subj-soc{background:#9a5f17}
 .recipe{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;list-style:none}
 .recipe li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding-bottom:4px;font-size:15px}
 .recipe li span:last-child{font-weight:700}
@@ -286,7 +287,8 @@ const CONFIG = {
   child: 'g4',            // 保存キー。中1版は別キー
   reportUrl: 'https://script.google.com/macros/s/AKfycbyqtst0k1PgYfKjgdpvdhFIUyMeK_Ke6KGX0l6GX9k72aoPNHbDtn7F0ZfNB9GM2vI/exec',          // Google Apps Script のURL（空なら送信しない）
   goalMin: 30,            // 1日の目標時間（分）
-  menuN: 15               // 1つのメニューの問題数（算数・国語で合計30問 ≒ 30分）
+  menuN: 15,              // 算数・国語のメニューの問題数
+  sideN: 10               // 理科・社会のメニューの問題数（4教科で合計50問。選択式が中心なので理科・社会は短め）
 };
 
 /* ---------- 小さな道具 ---------- */
@@ -334,8 +336,17 @@ const JA = [
   {id:'k_tsunagi', name:'つなぎ言葉'},
   {id:'k_koto',    name:'ことわざ・慣用句'},
 ];
-const SUBJ = {math:{name:'算数',mark:'算',cls:'subj-math',list:MATH}, ja:{name:'国語',mark:'国',cls:'subj-ja',list:JA}};
+/* 理科・社会の単元と問題は g4-scisoc.js（月は一般的な年間計画の目安） */
+const SCISOC = window.SCISOC_G4 || {sci:[], soc:[]};
+const SCI = SCISOC.sci.map(u=>({id:u.id, name:u.name, mon:u.mon}));
+const SOC = SCISOC.soc.map(u=>({id:u.id, name:u.name, mon:u.mon}));
+const SUBJ = {math:{name:'算数',mark:'算',cls:'subj-math',list:MATH}, ja:{name:'国語',mark:'国',cls:'subj-ja',list:JA},
+  sci:{name:'理科',mark:'理',cls:'subj-sci',list:SCI}, soc:{name:'社会',mark:'社',cls:'subj-soc',list:SOC}};
+const SUBJS = Object.keys(SUBJ);
+const ALL_UNITS = [...MATH,...JA,...SCI,...SOC];
+const menuN = subj => (subj==='sci'||subj==='soc') ? CONFIG.sideN : CONFIG.menuN;
 const SK = {}; MATH.forEach(s=>SK[s.id]={...s,subj:'math'}); JA.forEach(s=>SK[s.id]={...s,subj:'ja'});
+SCI.forEach(s=>SK[s.id]={...s,subj:'sci'}); SOC.forEach(s=>SK[s.id]={...s,subj:'soc'});
 const schoolIdx = mon => (mon + 8) % 12;   // 4月=0 … 3月=11
 
 /* ---------- 問題のかたち ---------- */
@@ -566,6 +577,8 @@ Object.assign(G, {
   k_tsunagi(used){ const [t,c,d]=fromBank(TSUNAGI,used,b=>b[0]); return qChoice('k_tsunagi',`${t}\n<<sub>>（　）に入るつなぎ言葉は？`,c,d,{hint:'前の文と後の文が「順当」「反対」「理由」「付け足し」のどれか考えよう。',exp:`答えは「${c}」。${t.replace('（　）',c)}`}); },
   k_koto(used){ const [t,c,d,m]=fromBank(KOTO,used,b=>b[0]); return qChoice('k_koto',`${t}\n<<sub>>（　）に入る言葉は？`,c,d,{hint:`意味：${m}`,exp:`「${t.replace('（　）',c)}」＝${m}`}); },
 });
+// 理科・社会：単元ごとの問題集から、同じセットで同じ問題が出ないように1問ずつ
+SCISOC.sci.concat(SCISOC.soc).forEach(u=>{ G[u.id] = used => { const b=fromBank(u.items, used, b=>b[0]); return qChoice(u.id, b[0], b[1], b[2], {exp:b[3]}); }; });
 function makeQ(skill, used){ return G[skill](used||new Set()); }
 
 /* ---------- 保存データ ---------- */
@@ -593,7 +606,9 @@ function showExtraDone(){
 }
 
 function curUnit(){ if (S.curUnit && SK[S.curUnit]) return S.curUnit; const now=schoolIdx(new Date().getMonth()+1); let c=MATH[0].id; MATH.forEach(s=>{ if (schoolIdx(s.mon)<=now) c=s.id; }); return c; }
-function learned(subj){ if (subj==='ja') return JA.map(s=>s.id); const ci=MATH.findIndex(s=>s.id===curUnit()); return MATH.slice(0,ci+1).map(s=>s.id); }
+function learned(subj){ if (subj==='ja') return JA.map(s=>s.id);
+  if (subj==='sci'||subj==='soc'){ const now=schoolIdx(new Date().getMonth()+1), L=SUBJ[subj].list; const l=L.filter(s=>schoolIdx(s.mon)<=now).map(s=>s.id); return l.length?l:[L[0].id]; }
+  const ci=MATH.findIndex(s=>s.id===curUnit()); return MATH.slice(0,ci+1).map(s=>s.id); }
 function stat(id){ return S.skills[id] || (S.skills[id] = {n:0,ok:0,rec:[]}); }
 function acc(id){ const s=S.skills[id]; if(!s||s.rec.length<3) return null; return s.rec.reduce((a,b)=>a+b,0)/s.rec.length; }
 function stars(id){ const s=S.skills[id]; if(!s||!s.rec.length) return 0; const a=s.rec.reduce((x,y)=>x+y,0)/s.rec.length, n=s.rec.length; if(n>=10&&a>=.9) return 3; if(n>=6&&a>=.75) return 2; if(a>=.5) return 1; return 0; }
@@ -601,7 +616,7 @@ function isWeak(id){ const a=acc(id); return (a!==null && a<.7 && S.skills[id].r
 
 /* ---------- 今日のメニュー（前日までの結果から作る） ---------- */
 function buildMenu(subj){
-  const N=CONFIG.menuN, qs=[], used=new Set(), today=dayKey(), yest=addDays(today,-1);
+  const N=menuN(subj), qs=[], used=new Set(), today=dayKey(), yest=addDays(today,-1);
   const pend = S.mistakes.filter(m=>m.subj===subj && m.day<today).sort((a,b)=>b.day.localeCompare(a.day)).slice(0,4);
   pend.forEach(m=>qs.push({...m.q, tag:m.day===yest?'きのうのまちがい':'まちがいのやり直し', mid:m.id}));
   const pool = learned(subj);
@@ -642,13 +657,16 @@ function aiPartQs(part, subj, aidPre){
 function ensurePlan(){
   const today=dayKey(), ai=aiPlan(), P=S.plan;
   const fresh = !P || P.day!==today;
-  if (ai && !(P && P.day===today && P.ai===ai.date) && (fresh || (!P.math.done && !P.ja.done))){
-    const m=aiQs(ai,'math'), j=aiQs(ai,'ja');
-    if (m || j){ S.plan={day:today, ai:ai.date, message:String(ai.message||''), reasons:(ai.reasons||[]).map(String).slice(0,5), parentNote:String(ai.parentNote||''),
-      math:{qs:m||buildMenu('math'),done:false,score:null}, ja:{qs:j||buildMenu('ja'),done:false,score:null}}; return; }
+  const none = P && SUBJS.every(k=>!P[k] || !P[k].done);   // まだどのメニューも終わっていない
+  if (ai && !(P && P.day===today && P.ai===ai.date) && (fresh || none)){
+    const got={}; let any=false; SUBJS.forEach(k=>{ got[k]=aiQs(ai,k); if (got[k]) any=true; });
+    if (any){ S.plan={day:today, ai:ai.date, message:String(ai.message||''), reasons:(ai.reasons||[]).map(String).slice(0,5), parentNote:String(ai.parentNote||'')};
+      SUBJS.forEach(k=>S.plan[k]={qs:got[k]||buildMenu(k),done:false,score:null}); return; }
   }
-  const stale = P && P.day===today && !P.ai && !P.math.done && !P.ja.done && P.math.qs.length!==CONFIG.menuN;
-  if (fresh || stale) S.plan = {day:today, math:{qs:buildMenu('math'),done:false,score:null}, ja:{qs:buildMenu('ja'),done:false,score:null}};
+  const stale = P && P.day===today && !P.ai && none && P.math && P.math.qs.length!==CONFIG.menuN;
+  if (fresh || stale){ S.plan={day:today}; SUBJS.forEach(k=>S.plan[k]={qs:buildMenu(k),done:false,score:null}); return; }
+  // 教科がふえる前に作った今日のメニューには、足りない教科を足す（全部終わった日はそのまま）
+  if (!S.plan.sentDone) SUBJS.forEach(k=>{ if (!S.plan[k]) S.plan[k]={qs:buildMenu(k),done:false,score:null}; });
 }
 addEventListener('ai-plan', ()=>{ if (view==='home'){ ensurePlan(); save(); render(); } });
 /* ---------- 勉強中にコーチが作り足した「新作セット」（追加練習で使う） ----------
@@ -708,7 +726,7 @@ function goalBar(){
   const d=S.days[dayKey()]||{}, sec=d.sec||0, g=CONFIG.goalMin*60, pct=Math.min(100,Math.round(sec/g*100)), m=Math.floor(sec/60);
   return `<section class="card goal"><div class="sec-h"><h2>今日の勉強時間</h2><span class="num" style="font-weight:900;font-size:18px">${m}分 <span class="muted small">/ 目標${CONFIG.goalMin}分</span></span></div>
     <div class="goalbar"><i style="width:${pct}%"></i></div>
-    <span class="small muted">${sec>=g?'目標達成！ここからは追加練習。':'算数と国語のメニューを両方やると、だいたい30分。目標を達成すると +10コイン！'}</span>
+    <span class="small muted">${sec>=g?'目標達成！ここからは追加練習。':'4つのメニューをぜんぶやると、だいたい40分。目標を達成すると +10コイン！'}</span>
     <span class="small" style="font-weight:700">${extraMax()<0?'':extraLeft()>0?`追加練習（もう1セット・単元の練習・やり直し）は、きょうはあと <b class="num">${extraLeft()}</b> セットできるよ`:'追加練習はきょうの分をやりきった！また明日ね'}</span></section>`;
 }
 function renderHome(){
@@ -731,10 +749,12 @@ function renderHome(){
       <p class="greet" style="margin:0">${esc(nm)}、${S.lastDay===today?'今日もよくがんばってるね！':'今日もいっしょにがんばろう！'} ${S.plan.ai?'':'<span class="muted small">前の日のまちがいと苦手から、今日のメニューを作ったよ。</span>'}</p>
       ${S.plan.ai?`<section class="card"><div class="sec-h"><h2>今日のねらい</h2><span class="muted small">きのうの結果を見て、きみ専用に作った問題だよ</span></div><p style="margin:8px 0 4px;font-weight:700">${esc(S.plan.message)}</p><ul class="small" style="margin:0;padding-left:1.2em">${S.plan.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></section>`:''}
       ${goalBar()}
-      <div class="menus">${menuCard('math')}${menuCard('ja')}</div>
+      <div class="menus">${SUBJS.map(menuCard).join('')}</div>
       <section class="card"><div class="sec-h"><h2>がんばりカレンダー</h2><span class="muted small">学習した日に「済」がつくよ（さいこう連続 ${S.best}日）</span></div><div class="stamps" style="margin-top:10px">${days}</div></section>
       <section style="display:flex;flex-direction:column;gap:10px"><div class="sec-h"><h2>算数の単元から練習</h2><span class="muted small">★は最近の正答率。3つ集めよう</span></div><div class="units">${unitList('math')}</div></section>
       <section style="display:flex;flex-direction:column;gap:10px"><div class="sec-h"><h2>国語から練習</h2></div><div class="units">${unitList('ja')}</div></section>
+      <section style="display:flex;flex-direction:column;gap:10px"><div class="sec-h"><h2>理科の単元から練習</h2><span class="muted small">「これから」は、まだ習っていないかもしれない単元</span></div><div class="units">${unitList('sci')}</div></section>
+      <section style="display:flex;flex-direction:column;gap:10px"><div class="sec-h"><h2>社会の単元から練習</h2></div><div class="units">${unitList('soc')}</div></section>
     </div>`;
 }
 
@@ -855,7 +875,7 @@ function finish(){
   let bonus=0;
   const lv0 = lvOf(S.xp);
   if (s.mode==='menu'){ S.plan[s.subj].done=true; S.plan[s.subj].score=score; bonus+=30; addCoins(10); s.coins=(s.coins||0)+10; }
-  const allDone = s.mode==='menu' && S.plan.math.done && S.plan.ja.done && !S.plan.sentDone; if (allDone) S.plan.sentDone=true;
+  const allDone = s.mode==='menu' && SUBJS.every(k=>S.plan[k] && S.plan[k].done) && !S.plan.sentDone; if (allDone) S.plan.sentDone=true;
   if (score===s.qs.length && s.qs.length>=5) bonus+=50;
   s.bonus=bonus; S.xp+=bonus; s.xp+=bonus;
   const d=S.days[today]; if (d){ d.xp=(d.xp||0)+s.xp; d.min=(d.min||0)+Math.round((Date.now()-s.start)/60000); }
@@ -886,16 +906,15 @@ function renderNotebook(){
       <button class="go" data-act="retry" data-v="${subj}" style="align-self:flex-start">${SUBJ[subj].name}のまちがいをやり直す（${Math.min(10,ms.length)}問）</button>`; };
   $('#main').innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
     <p style="margin:0">まちがえた問題はここにたまるよ。やり直して正解すると消えるよ。これまでに <b class="num">${S.cleared}</b> 問こくふく！</p>
-    <section class="card" style="display:flex;flex-direction:column;gap:10px"><h2 style="font-size:18px">算数</h2>${group('math')}</section>
-    <section class="card" style="display:flex;flex-direction:column;gap:10px"><h2 style="font-size:18px">国語</h2>${group('ja')}</section></div>`;
+    ${SUBJS.map(k=>`<section class="card" style="display:flex;flex-direction:column;gap:10px"><h2 style="font-size:18px">${SUBJ[k].name}</h2>${group(k)}</section>`).join('')}</div>`;
 }
 
 function reportText(){
   const today=dayKey(), d=S.days[today];
-  const weak=[...MATH,...JA].filter(s=>isWeak(s.id)).map(s=>s.name);
+  const weak=ALL_UNITS.filter(s=>isWeak(s.id)).map(s=>s.name);
   const lines=[`【まいにちドリル 4年】${today.replace(/-/g,'/')} の学習報告${S.name?'（'+S.name+'）':''}`,
     d&&d.n?`今日：${d.n}問中 ${d.ok}問正解（${Math.round(d.ok/d.n*100)}%）・約${Math.max(1,Math.round((d.sec||0)/60))}分（目標${CONFIG.goalMin}分${(d.sec||0)>=CONFIG.goalMin*60?' 達成':''}）`:'今日：まだ学習していません',
-    `算数メニュー：${S.plan&&S.plan.day===today&&S.plan.math.done?'クリア '+S.plan.math.score+'/'+S.plan.math.qs.length:'未完了'}　国語メニュー：${S.plan&&S.plan.day===today&&S.plan.ja.done?'クリア '+S.plan.ja.score+'/'+S.plan.ja.qs.length:'未完了'}`,
+    SUBJS.map(k=>{ const p=S.plan&&S.plan.day===today&&S.plan[k]; return `${SUBJ[k].name}メニュー：${p&&p.done?'クリア '+p.score+'/'+p.qs.length:'未完了'}`; }).join('　'),
     `追加練習：${extraUsed()}セット（上限 ${extraMax()<0?'なし':extraMax()+'セット'}）`,
     `連続学習：${S.streak}日`,
     `苦手：${weak.length?weak.join('、'):'とくになし'}`,
@@ -910,7 +929,7 @@ function renderRecord(){
   for (let i=13;i>=0;i--){ const d=S.days[addDays(today,-i)]; if(d) max=Math.max(max,d.n); }
   for (let i=13;i>=0;i--){ const k=addDays(today,-i), d=S.days[k]||{n:0,ok:0}; const h=d.n/max*120;
     bars+=`<div class="bar" title="${k} ${d.n}問中${d.ok}問正解"><span class="num">${d.n||''}</span><div class="stack" style="height:${h}px"><div class="s-ok" style="height:${d.n?d.ok/d.n*100:0}%"></div><div class="s-ng" style="height:${d.n?(d.n-d.ok)/d.n*100:0}%"></div></div><span class="num">${Number(k.slice(5,7))}/${Number(k.slice(8))}</span></div>`; }
-  const rows = [...MATH.map(s=>({...s,sj:'算数'})),...JA.map(s=>({...s,sj:'国語'}))].map(s=>{ const st=S.skills[s.id]; const a=acc(s.id); const pm=S.mistakes.filter(m=>m.q.skill===s.id).length;
+  const rows = SUBJS.flatMap(k=>SUBJ[k].list.map(s=>({...s,sj:SUBJ[k].name}))).map(s=>{ const st=S.skills[s.id]; const a=acc(s.id); const pm=S.mistakes.filter(m=>m.q.skill===s.id).length;
     return `<tr><td>${s.sj}</td><td>${esc(s.name)}${isWeak(s.id)?'<span class="tag weak">にがて</span>':''}</td><td class="num">${st?st.n:0}</td><td class="num">${st&&st.n?Math.round(st.ok/st.n*100)+'%':'－'}</td><td class="num">${a===null?'－':Math.round(a*100)+'%'}<span class="accbar"><i style="width:${a===null?0:a*100}%"></i></span></td><td class="num">${pm||''}</td></tr>`; }).join('');
   $('#main').innerHTML = `<div style="display:flex;flex-direction:column;gap:16px">
     <section class="card" style="display:flex;flex-direction:column;gap:10px">
@@ -931,7 +950,7 @@ function renderSettings(){
     <label for="set-unit">いま学校で習っている算数の単元<select id="set-unit">${MATH.map(s=>`<option value="${s.id}" ${s.id===cu?'selected':''}>${esc(s.name)}（${s.mon}月ごろ）</option>`).join('')}</select></label>
     <label for="set-taunt">まちがえたときのライバルの煽り<select id="set-taunt">${[['strong','つよめ'],['normal','ふつう'],['soft','やさしい（はげますだけ）'],['off','なし']].map(([v,l])=>`<option value="${v}" ${S.taunt===v?'selected':''}>${l}</option>`).join('')}</select></label>
     <label class="row" for="set-sound"><input type="checkbox" id="set-sound" ${S.sound?'checked':''}>正解の音を鳴らす</label>
-    <p class="note">「いまの単元」を選ぶと、それより前の単元が「おさらい」に入り、後の単元は「これから」になります。単元の順番は教育出版「小学算数4」の年間指導計画にそろえています（折れ線グラフ・整理のしかた・変わり方は未収録）。国語は光村図書の4年で習う漢字・言葉を中心にしています。</p>
+    <p class="note">「いまの単元」を選ぶと、それより前の単元が「おさらい」に入り、後の単元は「これから」になります。単元の順番は教育出版「小学算数4」の年間指導計画にそろえています（折れ線グラフ・整理のしかた・変わり方は未収録）。国語は光村図書の4年で習う漢字・言葉を中心にしています。理科・社会は学習指導要領にそった4年の内容で、今の月までに習うことが多い単元から出します（学校によって順番がちがうので、ずれていたら教えてください）。社会の「県内の特色ある地域」は、どの県でも使える伝統工芸の問題にしています。</p>
     <p class="note">記録はこのパソコンのブラウザに保存しています${storageOk?'':'（いまは保存できない状態です）'}。ブラウザの履歴を消すと記録も消えます。</p>
   </div></section>
   <section class="card" style="margin-top:16px;display:flex;flex-direction:column;gap:10px"><h2 style="font-size:18px">おうちの人の設定</h2>
@@ -968,11 +987,11 @@ function notifyStart(title){
 function sendReport(s, score, allDone){
   if (!CONFIG.reportUrl) return;
   const today=dayKey(), d=S.days[today]||{};
-  const parts = allDone ? ['math','ja'].map(k=>({subject:SUBJ[k].name, score:S.plan[k].score||0, total:S.plan[k].qs.length})) : [];
+  const parts = allDone ? SUBJS.map(k=>({subject:SUBJ[k].name, score:S.plan[k].score||0, total:S.plan[k].qs.length})) : [];
   const body = {child:CONFIG.child, name:S.name, date:today, time:hhmm(), allDone:!!allDone, parts, allWrong: allDone ? parts.reduce((a,p)=>a+p.total-p.score,0) : null,
     minutes:Math.round((d.sec||0)/60), goalMin:CONFIG.goalMin, subject:SUBJ[s.subj].name, mode:s.mode, title:s.title, score, total:s.qs.length,
     wrong:s.qs.filter((q,i)=>!s.res[i]).map(q=>({unit:SK[q.skill].name, q:q.text.replace(/\n<<sub>>.*/,''), a:ansStr(q)})),
-    todayN:d.n||0, todayOk:d.ok||0, streak:S.streak, weak:[...MATH,...JA].filter(x=>isWeak(x.id)).map(x=>x.name), report:reportText()};
+    todayN:d.n||0, todayOk:d.ok||0, streak:S.streak, weak:ALL_UNITS.filter(x=>isWeak(x.id)).map(x=>x.name), report:reportText()};
   postReport(body);
 }
 
@@ -1175,7 +1194,7 @@ document.addEventListener('keydown', e=>{
 });
 document.addEventListener('change', e=>{
   if (e.target.id==='set-name'){ S.name=e.target.value.trim().slice(0,12); save(); renderTop(); }
-  if (e.target.id==='set-unit'){ S.curUnit=e.target.value; if (S.plan && !S.plan.math.done && !S.plan.math.started) S.plan=null; save(); }
+  if (e.target.id==='set-unit'){ S.curUnit=e.target.value; if (S.plan && S.plan.math && !S.plan.math.done && !S.plan.math.started) S.plan=null; save(); }
   if (e.target.id==='set-sound'){ S.sound=e.target.checked; save(); }
   if (e.target.id==='set-taunt'){ S.taunt=e.target.value; save(); }
 });
