@@ -3,7 +3,7 @@
    - ガチャの景品は「そうび」（武器／防具＝たて・あたま・からだ／アクセサリー）。小4・中1で同じリスト
    - 主人公のレベルは「正解した問題の数」(S.totalOk) で上がる。勉強するほど強くなる
    - そうびをつけると、こうげき・まもり・HP が上がる。同じそうびが重なると「強化」(+1〜+5)
-   - ボスは10体。1日3回まで挑戦。コマンド（こうげき・ためる・ぼうぎょ・かいふく）をえらぶターン制。勝つとコインに加えて、1時間以上のスクリーンタイム延長券とSR以上の武器が必ずもらえる（1日1回目の勝利まで。BOSS_RW_DAY）
+   - ボスは10体。1日3回まで挑戦。コマンド（こうげき・ためる・ぼうぎょ・かいふく）をえらぶターン制。勝つとコインに加えて、1時間以上のスクリーンタイム延長券とSR以上の武器が必ずもらえる（そのボスをはじめてたおしたときだけ）
    - データは保存データの S.gear（持っている数）・S.equip（つけているそうび）・S.boss（ボス戦の記録）
      → cloud.js でそのままクラウド同期される
    使い方（各アプリ側）:
@@ -15,7 +15,7 @@
      Gear.section(S)              主人公・ボス・そうび一覧（ガチャ画面に置く）
      Gear.reportLine(S)           おうちの人向けの1行
    ※ URはガチャでは0.1%（天井なし）。延長券1枚と交換でも「つけているそうびの1つ上のレア度」がもらえる（Gear.exchange）
-   ※ LR（レジェンド）＝URの上の最高ランク。ガチャ0.01%（天井なし）か、URをつけた部位で延長券LR_COST枚と交換（2026-12-06 hisato「URの更に上のティア」）
+   ※ LR（レジェンド）＝URの上の最高ランク。ガチャ0.01%（天井なし）だけで手に入る。延長券との交換やボスのごほうびでは出ない（2026-12-06 hisato「URの更に上のティア」、2026-12-11「交換なし」）
    ※ そうびの id は「部位の頭文字＋番号＋属性」。リストの並びを変えると id が変わるので、追加は各部位の末尾へ
    ========================================================= */
 (function(){
@@ -23,7 +23,7 @@
   const RARS = ['N','R','SR','SSR','UR','LR'];   // UR はガチャ0.1%、LR はガチャ0.01%（どちらも天井なし）か、延長券との交換で手に入る
   const RCOL = {N:'#5b8fc7', R:'#3fa86a', SR:'#d9a21b', SSR:'#c04fd6', UR:'#ff3d5a', LR:'#f2e2a8'};
   const BACK = {N:2, R:4, SR:8, SSR:20, UR:40, LR:100};
-  const LR_COST = 3;           // UR→LR の交換に使う延長券の枚数          // だぶりのコイン返し（ガチャのルールと同じ）
+  // だぶりのコイン返し（ガチャのルールと同じ）
   const SLOTS = [
     {k:'w', name:'武器',   stat:'こうげき'},
     {k:'s', name:'たて',   stat:'まもり'},
@@ -173,10 +173,10 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
   const BOSS_TRIES = 3;        // 1日に挑戦できる回数
   // 属性：武器の属性がボスの弱点（wk）なら与えるダメージ1.5倍、耐性（rs）なら0.5倍（WEAK・RESIST はボス戦のところ）
   // 勝ったときのごほうび（2026-12-06 hisato「ボスを倒したら必ず延長券1時間以上とSR以上の武器」）
-  // 延長券はボスのレア度（tk）の券。ただし時間は最低1時間（BOSS_TK_MIN）。武器は SR / SSR / UR / LR をガチャと同じ比率で
-  const BOSS_RW_DAY = 1;       // ごほうび（延長券＋武器）がもらえるのは1日に何回目の勝利まで（同じボスを何度も倒して集めすぎないように）
+  // 延長券はボスのレア度（tk）の券。ただし時間は最低1時間（BOSS_TK_MIN）。武器は SR / SSR / UR をガチャと同じ比率で
+  // ごほうび（延長券＋武器）は、そのボスをはじめてたおしたときだけ（2026-12-11 hisato「初めて倒した時だけ」）
   const BOSS_TK_MIN = 60;      // ボスの延長券の最低時間（分）
-  const BOSS_WPN = [['SR',10],['SSR',2],['UR',0.1],['LR',0.01]];
+  const BOSS_WPN = [['SR',10],['SSR',2],['UR',0.1]];
 
   let app = {get:()=>({}), save:()=>{}, toast:()=>{}, render:()=>{}, coins:()=>{}};
   let ui = {slot:'w', rar:'all', own:false};
@@ -529,8 +529,7 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
       S.boss.beat[bo.id] = (S.boss.beat[bo.id]||0) + 1;
       coins = (i+1)*5 + (first ? (i+1)*30 : 0);
       S.coins = (S.coins||0) + coins;
-      if ((S.boss.tk||0) < BOSS_RW_DAY){
-        S.boss.tk = (S.boss.tk||0) + 1;
+      if (first){
         t = giveTicket(S, bo.tk === 'N' ? 'R' : bo.tk);   // 1時間に満たないNの券は、R（ふつうは1時間）の券にする
         wp = giveWeapon(S);
       }
@@ -600,7 +599,7 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
       if (B.win) $('#gr-bf').innerHTML = bossSVG(bo,120,true);
       const left = BOSS_TRIES - S.boss.tries;
       $('#gr-end').innerHTML = (B.win
-        ? `<h3 class="win">${esc(bo.name)}をたおした！</h3><p>${B.t+1}ターンで勝利！ コイン +${rw.coins}${rw.first?'（はじめてたおしたボーナスつき）':''}</p>${rw.t?`<p class="gr-tk">🎟 スクリーンタイム延長券（${window.Tickets?Tickets.label(rw.t.min):''}）をゲット！</p>`:''}${rw.wp?`<div class="gr-wp" style="--rc:${RCOL[rw.wp.g.r]}">${svg(rw.wp.g,72)}<div><b style="color:${RCOL[rw.wp.g.r]}">${rw.wp.g.r}${rw.wp.isNew?'　NEW!':''}</b><br>${esc(rw.wp.g.name)}をゲット！${rw.wp.isNew?'':`<br><span class="sm">もう持っていたので強化！ コイン +${rw.wp.back}</span>`}</div></div>`:(B.win?`<p class="sm">きょうのボスのごほうび（延長券・武器）はもうもらったよ。また明日！</p>`:'')}`
+        ? `<h3 class="win">${esc(bo.name)}をたおした！</h3><p>${B.t+1}ターンで勝利！ コイン +${rw.coins}${rw.first?'（はじめてたおしたボーナスつき）':''}</p>${rw.t?`<p class="gr-tk">🎟 スクリーンタイム延長券（${window.Tickets?Tickets.label(rw.t.min):''}）をゲット！</p>`:''}${rw.wp?`<div class="gr-wp" style="--rc:${RCOL[rw.wp.g.r]}">${svg(rw.wp.g,72)}<div><b style="color:${RCOL[rw.wp.g.r]}">${rw.wp.g.r}${rw.wp.isNew?'　NEW!':''}</b><br>${esc(rw.wp.g.name)}をゲット！${rw.wp.isNew?'':`<br><span class="sm">もう持っていたので強化！ コイン +${rw.wp.back}</span>`}</div></div>`:(B.win?`<p class="sm">ごほうび（延長券・武器）は、はじめてたおしたときだけ。次のボスをめざそう！</p>`:'')}`
         : `<h3 class="lose">${B.ran?'にげだした…':B.timeout?'たおしきれなかった…':'まけてしまった…'}</h3><p>大技はぼうぎょ、ボスが守ったりためたりするときは「ためる」がコツ。勉強してレベルを上げ、そうびを強くしてまた挑戦しよう！</p>`)
         + `<p class="sm">きょう挑戦できるのは あと${left}回</p><button class="gr-close" id="gr-close">とじる</button>`;
       if (B.win && app.fanfare) app.fanfare();
@@ -616,39 +615,36 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
 
   /* ---------- 延長券 → そうび交換 ----------
      未使用の延長券1枚と引きかえに、えらんだ部位で「いまつけているそうびより1つ上のレア度」のそうびがもらえる（何もつけていなければR）。
-     属性は自分でえらべる。URをつけた部位は、券を LR_COST 枚使って LR になる。使った券は「使用済み」になり、t.ex に交換したそうびの id が入る */
-  function nextRar(S, slot){ const g = BY[S.equip[slot]]; if (!g) return 'R'; return RARS[Math.min(RARS.length-1, RARS.indexOf(g.r)+1)]; }
+     属性は自分でえらべる。交換で上がるのはURまで（LRはガチャだけ）。LRをつけている部位は交換できない。使った券は「使用済み」になり、t.ex に交換したそうびの id が入る */
+  function nextRar(S, slot){ const g = BY[S.equip[slot]]; if (!g) return 'R'; return RARS[Math.min(RARS.indexOf('UR'), RARS.indexOf(g.r)+1)]; }
   const freeTickets = S => (Array.isArray(S.tickets) ? S.tickets : []).filter(t=>!t.used).sort((a,b)=>(a.min<0?1e9:a.min)-(b.min<0?1e9:b.min));
   const tkLabel = t => window.Tickets && Tickets.label ? Tickets.label(t.min) : (t.min<0 ? '無制限' : t.min+'分');
-  // LR にするときは券を LR_COST 枚使う（えらんだ券＋のこりは短い券から）
-  const exCost = r => r==='LR' ? LR_COST : 1;
-  function exTickets(S, tid, n){ const a = freeTickets(S), f = a.find(x=>x.id===tid); if (!f) return []; return [f].concat(a.filter(x=>x!==f)).slice(0, n); }
+  const isLR = (S, slot) => { const g = BY[S.equip[slot]]; return !!g && g.r==='LR'; };
   function exchange(S, tid, slot, e){
     st(S);
-    if (!SK[slot] || !EK[e]) return null;
-    const r = nextRar(S, slot), ts = exTickets(S, tid, exCost(r)); if (ts.length < exCost(r)) return null;
-    const g = pick(LIST.filter(x=>x.s===slot && x.r===r && x.e===e));
+    const t = freeTickets(S).find(x=>x.id===tid); if (!t || !SK[slot] || !EK[e] || isLR(S, slot)) return null;
+    const r = nextRar(S, slot), g = pick(LIST.filter(x=>x.s===slot && x.r===r && x.e===e));
     const isNew = !S.gear[g.id];
     S.gear[g.id] = (S.gear[g.id]||0) + 1;
     S.equip[slot] = g.id;
-    const now = Date.now(); ts.forEach(t=>{ t.used = now; t.ex = g.id; });
+    t.used = Date.now(); t.ex = g.id;
     app.save();
-    return {g, isNew, t: ts[0], ts};
+    return {g, isNew, t};
   }
   let xs = null;
   function exHTML(S){
     const tk = freeTickets(S); if (!tk.find(t=>t.id===xs.tid)) xs.tid = tk[0] ? tk[0].id : null;
-    const cur = BY[S.equip[xs.slot]], r = nextRar(S, xs.slot), n = exCost(r), ok = xs.tid && tk.length >= n;
+    const cur = BY[S.equip[xs.slot]], r = nextRar(S, xs.slot), lr = isLR(S, xs.slot), ok = xs.tid && !lr;
     return `<div class="gr-xbox"><h3>延長券でそうび交換</h3>
-      <p class="gr-muted">延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえるよ。URをつけている部位は、券${LR_COST}枚で最高ランクの<b style="color:${RCOL.LR}">LR</b>に！ 使った券は「使用済み」になって、もうスクリーンタイムには使えないよ。</p>
+      <p class="gr-muted">延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえるよ。交換で上がるのはURまで（最高ランクの<b style="color:${RCOL.LR}">LR</b>はガチャだけ）。使った券は「使用済み」になって、もうスクリーンタイムには使えないよ。</p>
       <div class="gr-xl">1. 部位をえらぶ</div>
-      <div class="gr-tabs">${SLOTS.map(s=>{ const g=BY[S.equip[s.k]]; return `<button data-x-slot="${s.k}" aria-pressed="${xs.slot===s.k}">${s.name}（${g?g.r:'なし'}→${nextRar(S,s.k)}）</button>`; }).join('')}</div>
+      <div class="gr-tabs">${SLOTS.map(s=>{ const g=BY[S.equip[s.k]]; return `<button data-x-slot="${s.k}" aria-pressed="${xs.slot===s.k}">${s.name}（${g?g.r:'なし'}→${g&&g.r==='LR'?'交換不可':nextRar(S,s.k)}）</button>`; }).join('')}</div>
       <div class="gr-xl">2. 属性をえらぶ</div>
       <div class="gr-tabs">${ELEM.map(e=>`<button data-x-e="${e.k}" aria-pressed="${xs.e===e.k}" style="--ec:${e.c}">${e.name}</button>`).join('')}</div>
       <div class="gr-xl">3. 使う券をえらぶ</div>
       <div class="gr-tabs">${tk.length ? tk.map(t=>`<button data-x-tk="${t.id}" aria-pressed="${xs.tid===t.id}">${t.r}・${esc(tkLabel(t))}</button>`).join('') : '<span class="gr-muted">未使用の延長券がないよ</span>'}</div>
-      <p class="gr-xsum">${SK[xs.slot].name}：${cur?esc(cur.name)+'（'+cur.r+'）':'なし'} → <b style="color:${RCOL[r]}">${r}</b> の${EK[xs.e].name}のそうび${r==='LR'&&cur&&cur.r==='LR'?'（LRどうしなら強化に使える）':''}${n>1?`<br>LRへの交換は券を<b>${n}枚</b>使うよ（えらんだ券＋時間の短い券から）${tk.length<n?`。いまは${tk.length}枚なので、あと${n-tk.length}枚！`:''}`:''}</p>
-      <div class="gr-xbtns"><button class="gr-close" data-x-go ${ok?'':'disabled'}>券を${n}枚使って交換する</button><button class="gr-skip" data-x-close>やめる</button></div></div>`;
+      <p class="gr-xsum">${lr?`${SK[xs.slot].name}は最高ランクのLRをつけているので、交換できないよ`:`${SK[xs.slot].name}：${cur?esc(cur.name)+'（'+cur.r+'）':'なし'} → <b style="color:${RCOL[r]}">${r}</b> の${EK[xs.e].name}のそうび${r==='UR'&&cur&&cur.r==='UR'?'（URどうしなら強化に使える）':''}`}</p>
+      <div class="gr-xbtns"><button class="gr-close" data-x-go ${ok?'':'disabled'}>券を1枚使って交換する</button><button class="gr-skip" data-x-close>やめる</button></div></div>`;
   }
   function openExchange(){
     const S = st(app.get()); if (battle) return;
@@ -669,7 +665,7 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
       if (t.hasAttribute('data-x-close')) return close();
       if (t.hasAttribute('data-x-go')){
         const r = exchange(st(app.get()), xs.tid, xs.slot, xs.e); if (!r) return;
-        o.firstChild.innerHTML = `<div class="gr-xbox gr-xres"><div class="gr-xr" style="color:${RCOL[r.g.r]}">${r.g.r}${r.isNew?'　NEW!':''}</div>${svg(r.g,150)}<h3>${esc(r.g.name)}</h3><p class="gr-muted">${esc(r.g.desc)}</p><p>${esc(SK[r.g.s].stat)} +${power(st(app.get()),r.g)}　そうびしたよ！</p><p class="gr-muted">${r.ts.map(t=>esc(tkLabel(t))).join('・')}の延長券を使ったよ</p><button class="gr-close" data-x-close>とじる</button></div>`;
+        o.firstChild.innerHTML = `<div class="gr-xbox gr-xres"><div class="gr-xr" style="color:${RCOL[r.g.r]}">${r.g.r}${r.isNew?'　NEW!':''}</div>${svg(r.g,150)}<h3>${esc(r.g.name)}</h3><p class="gr-muted">${esc(r.g.desc)}</p><p>${esc(SK[r.g.s].stat)} +${power(st(app.get()),r.g)}　そうびしたよ！</p><p class="gr-muted">${esc(tkLabel(r.t))}の延長券を使ったよ</p><button class="gr-close" data-x-close>とじる</button></div>`;
         if (app.fanfare) app.fanfare();
         o.querySelector('[data-x-close]').focus();
       }
@@ -789,19 +785,19 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>ボスと戦う</h3>
-        <p class="gr-muted" style="margin:0">ボスはとても強い！ たくさん勉強してレベルを上げ、そうびを整えてから挑もう。戦いは毎ターン「こうげき・ためる・ぼうぎょ・かいふく」からえらぶ。ボスのようすを見て、大技にはぼうぎょ、ボスが守ったりためたりしているときは自分もためるのがコツ（6体目からは、ようすがかくれることもある）。きょう挑戦できるのは <b>あと${left}回</b>（1日${BOSS_TRIES}回）。ボスには弱点の属性がある！ 武器の属性が弱点ならダメージ1.5倍、耐性なら半分。相手に合わせて武器をつけかえよう。勝つとコインに加えて、<b>1時間以上のスクリーンタイム延長券</b>と<b>SR以上の武器</b>が必ずもらえる！（1日${BOSS_RW_DAY}回目の勝利まで）</p>
+        <p class="gr-muted" style="margin:0">ボスはとても強い！ たくさん勉強してレベルを上げ、そうびを整えてから挑もう。戦いは毎ターン「こうげき・ためる・ぼうぎょ・かいふく」からえらぶ。ボスのようすを見て、大技にはぼうぎょ、ボスが守ったりためたりしているときは自分もためるのがコツ（6体目からは、ようすがかくれることもある）。きょう挑戦できるのは <b>あと${left}回</b>（1日${BOSS_TRIES}回）。ボスには弱点の属性がある！ 武器の属性が弱点ならダメージ1.5倍、耐性なら半分。相手に合わせて武器をつけかえよう。勝つとコインに加えて、<b>1時間以上のスクリーンタイム延長券</b>と<b>SR以上の武器</b>が必ずもらえる！（そのボスをはじめてたおしたときだけ）</p>
         <div class="gr-boss">${BOSSES.map((bo,i)=>{ const un=unlocked(S,i), bt=S.boss.beat[bo.id]; const wr=un?winRate(h,bo):0;
           const ch = wr>=.9?'楽勝':wr>=.6?'勝てそう':wr>=.3?'五分五分':wr>0?'きびしい':'今はむり';  // うまく駆け引きしたときの見こみ
           return `<div class="gr-bo ${un?'':'lock'} ${bt?'beat':''}">${un?bossSVG(bo,80):`<svg viewBox="0 0 200 200" width="80" height="80"><text x="100" y="135" text-anchor="middle" font-size="110" fill="currentColor" opacity=".35">？</text></svg>`}<b>${i+1}. ${un?esc(bo.name):'？？？'}</b>${un?`<span>HP ${bo.hp}・こうげき ${bo.atk}・まもり ${bo.def}</span><span class="gr-el">弱点 <i style="--ec:${EK[bo.wk].c}">${EK[bo.wk].name}</i>　耐性 <i style="--ec:${EK[bo.rs].c}">${EK[bo.rs].name}</i></span>${h.ae?`<span class="gr-el">いまの武器：<i style="--ec:${EK[h.ae].c}">${EK[h.ae].name}</i> ${h.ae===bo.wk?'→ ダメージ1.5倍！':h.ae===bo.rs?'→ ダメージ半分…':''}</span>`:''}<span class="gr-chance">勝てる見こみ：${ch}</span><span>（うまく戦ったとき）</span>${bt?`<span>たおした回数 ${bt}</span>`:''}<button class="gr-btn" data-gr-fight="${i}" ${left>0?'':'disabled'}>${left>0?'たたかう':'また明日'}</button>`:'<span>前のボスをたおすと出てくる</span>'}</div>`; }).join('')}</div>
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>延長券でそうび交換</h3>
-        <p class="gr-muted" style="margin:0">スクリーンタイム延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえる（属性もえらべる）。SSRの上の<b style="color:${RCOL.UR}">UR</b>はガチャでは0.1%しか出ないけど、ここなら確実に手に入る！ さらにURをつけている部位は、券${LR_COST}枚で最高ランクの<b style="color:${RCOL.LR}">LR</b>に！</p>
+        <p class="gr-muted" style="margin:0">スクリーンタイム延長券1枚と引きかえに、いまつけているそうびより<b>1つ上のレア度</b>のそうびがもらえる（属性もえらべる）。SSRの上の<b style="color:${RCOL.UR}">UR</b>はガチャでは0.1%しか出ないけど、ここなら確実に手に入る！</p>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span>未使用の延長券 <b class="num">${freeTickets(S).length}</b>枚</span><button class="gr-btn gold" data-gr-ex="1" ${freeTickets(S).length?'':'disabled'}>延長券で交換する</button></div>
       </section>
       <section class="gr-win" style="display:flex;flex-direction:column;gap:8px">
         <h3>そうび　<span class="num">${own}</span> / ${LIST.length}</h3>
-        <p class="gr-muted" style="margin:0">ガチャで出たそうびを、タップしてつけかえよう（URはガチャで0.1%、最高ランクのLRは0.01%。どちらも延長券との交換でも手に入る）。同じそうびがまた出ると「強化」されて強くなる（+1〜+5）。</p>
+        <p class="gr-muted" style="margin:0">ガチャで出たそうびを、タップしてつけかえよう（URはガチャで0.1%か延長券との交換、最高ランクのLRはガチャで0.01%だけ）。同じそうびがまた出ると「強化」されて強くなる（+1〜+5）。</p>
         <div class="gr-tabs" role="group" aria-label="部位">${SLOTS.map(s=>`<button data-gr-slot="${s.k}" aria-pressed="${ui.slot===s.k}">${s.name}</button>`).join('')}</div>
         <div class="gr-tabs" role="group" aria-label="レア度">${['all',...RARS].map(r=>`<button data-gr-rar="${r}" aria-pressed="${ui.rar===r}">${r==='all'?'すべて':r}</button>`).join('')}<button data-gr-own="1" aria-pressed="${ui.own}">持っているものだけ</button></div>
         <p class="gr-muted" style="margin:0">${SK[ui.slot].name}：${slotOwn} / ${LIST.filter(g=>g.s===ui.slot).length}種（${SK[ui.slot].stat}が上がる）</p>
