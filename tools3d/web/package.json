@@ -1,0 +1,7 @@
+{
+  "name": "manabi-drill-3d",
+  "private": true,
+  "type": "commonjs",
+  "scripts": { "build": "esbuild src/index.js --bundle --minify --format=esm --target=es2020 --outfile=../../game3d.js --legal-comments=none" },
+  "dependencies": { "@gltf-transform/core": "^4.5.1", "@gltf-transform/extensions": "^4.5.1", "esbuild": "^0.28.2", "fflate": "^0.8.4", "three": "^0.188.0" }
+}
