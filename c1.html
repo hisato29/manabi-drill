@@ -196,7 +196,7 @@ select{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--l
 .rar.SSR{background:linear-gradient(90deg,#ff5f6d,#ffc371,#47e0a0,#4facfe,#b86bff)}
 .rar.UR{background:linear-gradient(90deg,#fff3c0,#ff3d5a,#ffd23a,#ff3d5a);color:#2a0008;box-shadow:0 0 12px #ff3d5a}
 .rar.LR{background:linear-gradient(90deg,#fffbe6,#f2e2a8,#b8a46a,#fffbe6,#c8d0e8);color:#2a2008;box-shadow:0 0 14px #f2e2a8}
-.gtop{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:center}
+.gmach{display:block;margin:0 auto}.gtop{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center}
 @media (max-width:560px){.gtop{grid-template-columns:1fr}}
 .tix{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
 .tix b{font-family:var(--f-head);font-size:2.2rem;line-height:1}
@@ -743,10 +743,12 @@ function capsuleSVG(){return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50"
 let pulling=false;
 function doPull(n){if(pulling)return;const res=pull(n);if(!res){toast(`コインが足りません（${n===10?COST10:COST}コイン必要）。問題に正解するとたまるよ`);return;}pulling=true;renderTop();
   const best=res.reduce((a,r)=>RANK[r.it[2]]>RANK[a]?r.it[2]:a,'N');
-  showOv(`<div class="box"><div class="cap shake" id="cap"><div class="glow" id="glow"></div>${capsuleSVG()}</div><p id="gmsg">${n===10?'10連ガチャ！':'ドキドキ…'}</p></div>`);
-  const fast=RM();[0,450,900].forEach(t=>setTimeout(()=>sfx('tick'),fast?0:t));
+  Gear.pull3(res.map(r=>({r:r.it[2],g:r.g,t:r.t,isNew:r.isNew}))).then(ok=>pullShow(n,res,best,ok));}// 3Dの演出 → 結果。3Dが使えなければ今までの演出
+function pullShow(n,res,best,seen){
+  if(!seen)showOv(`<div class="box"><div class="cap shake" id="cap"><div class="glow" id="glow"></div>${capsuleSVG()}</div><p id="gmsg">${n===10?'10連ガチャ！':'ドキドキ…'}</p></div>`);
+  const fast=seen||RM();if(!seen)[0,450,900].forEach(t=>setTimeout(()=>sfx('tick'),fast?0:t));
   setTimeout(()=>{const g=$('#glow');if(g){g.classList.add('on',best);}const m=$('#gmsg');if(m)m.textContent=best==='LR'?'…………！！ 世界が光に包まれた…伝説の、LR！！':best==='UR'?'ま、まばゆい光…！？ これは…UR！？':best==='SSR'?'に、虹色…！？':best==='SR'?'金色に光った！':best==='R'?'青く光った！':'パカッ';},fast?0:1400);
-  setTimeout(()=>{sfx(best);if(best==='SSR'||best==='UR'||best==='LR')confetti();
+  setTimeout(()=>{if(!seen)sfx(best);if(best==='SSR'||best==='UR'||best==='LR')confetti();
     const again=`<div class="row" style="justify-content:center">${S.coins>=COST?`<button class="btn" data-act="pull">もう1回（${COST}コイン）</button>`:''}${S.coins>=COST10?`<button class="btn" data-act="pull10">10連（${COST10}コイン）</button>`:''}<button class="btn ghost" data-act="close-ov" style="color:var(--night-ink);border-color:#556">とじる</button></div><p class="small">のこり ${S.coins} コイン</p>`;
     if(res.length===1&&res[0].t){const t=res[0].t,rar=t.r;
       showOv(`<div class="box reveal" style="--tk-hole:var(--night)"><div class="row" style="justify-content:center"><span class="rar ${rar}">${rar}</span><span class="newb">延長券！</span></div>${Tickets.badge(t)}<h2>スクリーンタイム延長券</h2><p class="fact">${t.min<0?'その日は時間を気にせず遊べる「無制限」の券。':`ゲームや動画の時間を ${Tickets.label(t.min)} のばせる券。`}使うときは「ガチャ」タブの下にある券をスライドしよう。</p>${again}</div>`);}
@@ -756,7 +758,7 @@ function doPull(n){if(pulling)return;const res=pull(n);if(!res){toast(`コイン
     else{const ref=res.reduce((a,r)=>a+r.sh,0),nw=res.filter(r=>r.isNew).length;
       showOv(`<div class="box reveal" style="max-width:640px"><h2>10連の結果</h2><div class="dex" style="width:100%;grid-template-columns:repeat(5,minmax(0,1fr))">${res.map(r=>`<div class="cell ${r.it[2]}" style="color:var(--ink)">${r.isNew?'<span class="new">NEW</span>':''}${r.t?Tickets.mini(r.t):Gear.svg(r.g,56)}<span class="nm">${esc(r.it[1])}</span><span class="rar ${r.it[2]}">${r.it[2]}</span></div>`).join('')}</div>
       <p class="small">新しいそうび ${nw}種！${ref?`　だぶりは強化＋コイン +${ref}`:''}${res.some(r=>r.t)?`　延長券 ${res.filter(r=>r.t).length}枚（${Tickets.total(res.filter(r=>r.t).map(r=>r.t))}）ゲット！`:''}</p>${again}</div>`);}
-    pulling=false;renderTop();},fast?200:2400);}
+    pulling=false;renderTop();},seen?0:fast?200:2400);}
 
 /* ====== 画面 ====== */
 let tab='home',practiceSubj='math',quiz=null;
@@ -838,7 +840,7 @@ function vReview(){
 
 function vGacha(){
   Gear.migrate(S);
-  return `<section class="panel"><div class="gtop"><div style="display:flex;flex-direction:column;gap:8px">
+  return `<section class="panel"><div class="gtop"><img class="gmach" src="3d/icon/gacha.webp" width="150" height="200" alt=""><div style="display:flex;flex-direction:column;gap:8px">
     <h2>そうびガチャ</h2>
     <div class="tix"><span><b class="num">${S.coins}</b> コイン</span><span class="small muted">SSR確定まであと ${PITY-S.pity}回</span></div>
     <p class="small muted">コインのため方：2問正解ごとに +1（5コンボ以上は1問 +1）／きょうのメニュークリア +10／まちがえた問題を克服 +3／正解の4%で「ラッキー」+5／バッジ +20／レベルアップ +3／その日の目標60分を達成 +10／その日はじめて開くと +3</p>

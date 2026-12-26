@@ -193,16 +193,9 @@ td.num,th.num{text-align:right}
 .lvup h2{font-size:40px;font-weight:900;color:var(--gold);letter-spacing:.05em}
 .lvup .n{font-size:64px;font-weight:900;line-height:1}
 @keyframes boing{from{transform:scale(.3);opacity:0}}
-.machine{position:relative;width:220px;margin:0 auto}
-.dome{width:220px;height:200px;border-radius:50% 50% 16px 16px/60% 60% 16px 16px;background:color-mix(in srgb,var(--accent) 14%,var(--card));border:4px solid var(--ink);position:relative;overflow:hidden}
-.dome i{position:absolute;width:40px;height:40px;border-radius:50%;border:3px solid var(--ink);background:linear-gradient(180deg,var(--cc) 50%,#fff 50%)}
-.base{height:120px;background:var(--red);border:4px solid var(--ink);border-top:0;border-radius:0 0 18px 18px;position:relative}
-.slot{position:absolute;left:24px;bottom:18px;width:64px;height:44px;background:var(--ink);border-radius:10px}
-.handle{position:absolute;right:30px;top:26px;width:64px;height:64px;border-radius:50%;background:var(--card);border:4px solid var(--ink);transition:transform .8s cubic-bezier(.3,1.4,.5,1)}
-.handle::after{content:"";position:absolute;left:50%;top:6px;bottom:6px;width:14px;margin-left:-7px;border-radius:8px;background:var(--ink)}
-.machine.turn .handle{transform:rotate(360deg)}
-.machine.turn .dome i{animation:jiggle .25s 3}
-@keyframes jiggle{50%{transform:translate(3px,-4px) rotate(10deg)}}
+.machine{width:220px;margin:0 auto}.machine img{display:block;width:100%;height:auto}
+.machine.turn img{animation:jiggle .25s 2}
+@keyframes jiggle{50%{transform:translate(3px,-4px) rotate(2deg)}}
 .gacha-top{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:22px;align-items:center}
 @media (max-width:640px){.gacha-top{grid-template-columns:1fr}}
 .wallet{font-size:30px;font-weight:900;display:flex;align-items:center;gap:8px}
@@ -1063,9 +1056,9 @@ function pull(n){
   const res=[]; for (let i=0;i<n;i++) res.push(drawOne(false));
   save();
   const m=$('.machine'); if (m){ m.classList.remove('turn'); void m.offsetWidth; m.classList.add('turn'); }
-  setTimeout(()=>showPull(res, n), 500);
+  Gear.pull3(res.map(x=>({r:x.m.r, g:x.m.g, t:x.t, isNew:x.isNew}))).then(ok=>ok ? showPull(res, n, true) : setTimeout(()=>showPull(res, n), 500));   // 3Dの演出 → 結果。3Dが使えなければ今までの演出
 }
-function showPull(res, n){
+function showPull(res, n, seen){
   const best = res.reduce((a,b)=>['N','R','SR','SSR','UR','LR'].indexOf(b.m.r)>['N','R','SR','SSR','UR','LR'].indexOf(a.m.r)?b:a);
   const br = best.m.r;
   // カプセルの色でレア度を予告（SSRはときどき金から虹に「昇格」）
@@ -1073,7 +1066,7 @@ function showPull(res, n){
   const col = br==='SSR'||br==='UR'||br==='LR' ? (promote?RAR.SR.c:'rainbow') : br==='SR' ? RAR.SR.c : pick(['#5b8fc7','#3fa86a','#e0457b','#4fb3c9']);
   const fx=document.createElement('div'); fx.className='fx'; fx.setAttribute('role','dialog'); fx.setAttribute('aria-label','ガチャのけっか');
   fx.innerHTML=`<div class="stage"><div class="capsule ${col==='rainbow'?'rainbow':''} ${br==='SR'||br==='SSR'||br==='UR'||br==='LR'?'glow':''}" style="--c1:${col==='rainbow'?'#fff25e':col}"></div><div class="tap">タップでスキップ</div></div>`;
-  document.body.appendChild(fx); ticks(6);
+  document.body.appendChild(fx); if (!seen) ticks(6);
   let done=false;
   const promoteT = promote ? setTimeout(()=>{ const c=fx.querySelector('.capsule'); if(c){ c.classList.add('rainbow'); c.style.setProperty('--c1','#fff25e'); if(S.sound){ tone(880,0,.15,'square',.06); tone(1320,.12,.3,'square',.06);} } },1500) : null;
   const open=()=>{ if(done) return; done=true; clearTimeout(promoteT); clearTimeout(timer);
@@ -1092,20 +1085,18 @@ function showPull(res, n){
         <div class="actions" style="justify-content:center">${S.coins>=90?'<button class="go" data-fx="again10">もう10連（90コイン）</button>':''}<button class="go ghost" data-fx="close">とじる</button></div></div></div>`;
     }
     st.innerHTML = `${br==='SSR'||br==='UR'||br==='LR'?'<div class="rays rainbow"></div>':br==='SR'?'<div class="rays"></div>':''}<div class="burst" style="--c1:${rc}"></div>${inner}`;
-    fanfare({N:0,R:1,SR:2,SSR:3,UR:3,LR:3}[br]); if (br==='SSR'||br==='UR'||br==='LR') confetti();
+    if (!seen) fanfare({N:0,R:1,SR:2,SSR:3,UR:3,LR:3}[br]); if (br==='SSR'||br==='UR'||br==='LR') confetti();
     const f=fx.querySelector('.go'); if(f) f.focus();
   };
-  const timer=setTimeout(open, promote?2600:2000);
+  const timer=setTimeout(open, promote?2600:2000); if (seen) open();
   fx.addEventListener('click', e=>{ const b=e.target.closest('[data-fx]'); if(!done){ open(); return; } if(!b) return; const a=b.dataset.fx; fx.remove(); if(a==='again1') pull(1); if(a==='again10') pull(10); render(); });
   fx.addEventListener('keydown', e=>{ if(e.key==='Escape'){ fx.remove(); render(); } });
 }
 function renderGacha(){
   Gear.migrate(S);
-  const balls=['#5b8fc7','#3fa86a','#e0457b','#d9a21b','#4fb3c9','#c04fd6','#5b8fc7','#3fa86a','#e0457b','#d9a21b','#4fb3c9'];
-  const pos=[[20,120],[62,130],[104,124],[146,132],[30,82],[72,92],[114,86],[156,94],[46,46],[96,52],[136,44]];
   $('#main').innerHTML = `<div style="display:flex;flex-direction:column;gap:18px">
     <section class="card gacha-top">
-      <div class="machine" aria-hidden="true"><div class="dome">${pos.map((p,i)=>`<i style="left:${p[0]}px;top:${p[1]}px;--cc:${balls[i]}"></i>`).join('')}</div><div class="base"><div class="slot"></div><div class="handle"></div></div></div>
+      <div class="machine" aria-hidden="true"><img src="3d/icon/gacha.webp" width="220" height="293" alt=""></div>
       <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
         <h2 style="font-size:22px">そうびガチャ</h2>
         <div class="wallet"><span class="coin big"></span><span class="num">${S.coins}</span><span style="font-size:16px">コイン</span></div>

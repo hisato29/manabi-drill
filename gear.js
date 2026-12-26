@@ -318,7 +318,18 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
     medal:  u=>`<path d="M28 2 L42 42 L50 36 L58 42 L72 2 L58 2 L50 26 L42 2 Z" fill="url(#${u}e)" ${ln(1.4)}/><circle cx="50" cy="66" r="30" fill="url(#${u}g)" ${ln(1.8)}/><circle cx="50" cy="66" r="22" fill="url(#${u}g)" ${ln(1)}/><path d="M50 48 L55 61 L69 61 L58 69 L62 83 L50 75 L38 83 L42 69 L31 61 L45 61 Z" fill="url(#${u}m)" ${ln(1)}/>${gem(u,50,66,4)}`,
   };
   function iconG(g, u){ return (ICON[g.type] || ICON.round)(u); }
+  /* ---------- 3D（game3d.js と 3d/ の中身。作り方は tools3d/README.md） ----------
+     そうび・ボスの絵は Blender で作った画像。読めないときは、下の SVG の絵にもどる */
+  const HOME = (document.currentScript && document.currentScript.src || '').replace(/[^/]*$/, '');
   function svg(g, size){
+    const z = size||64, star = g.r==='N' || g.r==='R' ? '' : `<svg class="g3-spk" viewBox="0 0 100 100" aria-hidden="true"><path d="M86 4 l2.5 7 l7 2.5 l-7 2.5 l-2.5 7 l-2.5 -7 l-7 -2.5 l7 -2.5z${g.r==='SR'?'':' M10 74 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z'}" fill="#fff" opacity=".95"/></svg>`;
+    return `<span class="gr-ico g3-ico ${g.r}" style="width:${z}px;height:${z}px"><img src="${HOME}3d/icon/${g.id}.webp" width="${z}" height="${z}" alt="" loading="lazy" decoding="async" onerror="Gear.noImg(this,'${g.id}',${z})">${star}</span>`;
+  }
+  function bossSVG(bo, size, hurt){
+    return `<img class="g3-boss${hurt?' hurt':''}" src="${HOME}3d/icon/${bo.id.replace('b','k')}.webp" width="${size}" height="${size}" alt="" loading="lazy" decoding="async" onerror="Gear.noImg(this,'${bo.id}',${size})">`;
+  }
+  function noImg(el, id, size){ const bo = BOSSES.find(b=>b.id===id), p = bo ? el : el.parentNode; if (p) p.outerHTML = bo ? bossSVG2(bo, size) : svg2(BY[id], size); }
+  function svg2(g, size){
     const u = 'gi' + (++UID), e = EK[g.e];
     const lr = g.r==='LR' ? `<g class="gr-lr" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="url(#${u}lr)"/><g class="gr-lrr" style="transform-origin:50px 50px">${Array.from({length:12},(_,k)=>`<path d="M50 50 L${50+48*Math.cos((k*30-4)*Math.PI/180)} ${50+48*Math.sin((k*30-4)*Math.PI/180)} L${50+48*Math.cos((k*30+4)*Math.PI/180)} ${50+48*Math.sin((k*30+4)*Math.PI/180)}Z" fill="#fff3c8" opacity="${k%2?.18:.32}"/>`).join('')}<circle cx="50" cy="50" r="44" fill="none" stroke="#f2e2a8" stroke-width="1.2" stroke-dasharray="2 4" opacity=".8"/></g></g>` : '';
     const sp = g.r==='LR' ? `<path d="M86 4 l2.5 7 l7 2.5 l-7 2.5 l-2.5 7 l-2.5 -7 l-7 -2.5 l7 -2.5z M10 74 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z M14 6 l1.6 4.4 l4.4 1.6 l-4.4 1.6 l-1.6 4.4 l-1.6 -4.4 l-4.4 -1.6 l4.4 -1.6z M88 80 l1.6 4.4 l4.4 1.6 l-4.4 1.6 l-1.6 4.4 l-1.6 -4.4 l-4.4 -1.6 l4.4 -1.6z" fill="#fffbe6" opacity=".95"/>`
@@ -393,7 +404,7 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
   }
 
   // ボス：ダークファンタジー風。形は種類ごとに描き分け
-  function bossSVG(bo, size, hurt){
+  function bossSVG2(bo, size, hurt){
     const u = 'gb' + (++UID), c = bo.c, l = shade(c,.45), d = shade(c,-.55), k = bo.kind;
     const eye = bo.eye || '#ff3a3a';
     const df = `<defs><linearGradient id="${u}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${l}"/><stop offset=".5" stop-color="${c}"/><stop offset="1" stop-color="${d}"/></linearGradient>
@@ -550,7 +561,17 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
     if (e.k==='charge') return `${bo.name}は力をためている…！`;
     return `${bo.name}は身を固めた`;
   }
+  function endHTML(S, bo, B, rw){
+    const left = BOSS_TRIES - S.boss.tries;
+    return (B.win
+        ? `<h3 class="win">${esc(bo.name)}をたおした！</h3><p>${B.t+1}ターンで勝利！ コイン +${rw.coins}${rw.first?'（はじめてたおしたボーナスつき）':''}</p>${rw.t?`<p class="gr-tk">🎟 スクリーンタイム延長券（${window.Tickets?Tickets.label(rw.t.min):''}）をゲット！</p>`:''}${rw.wp?`<div class="gr-wp" style="--rc:${RCOL[rw.wp.g.r]}">${svg(rw.wp.g,72)}<div><b style="color:${RCOL[rw.wp.g.r]}">${rw.wp.g.r}${rw.wp.isNew?'　NEW!':''}</b><br>${esc(rw.wp.g.name)}をゲット！${rw.wp.isNew?'':`<br><span class="sm">もう持っていたので強化！ コイン +${rw.wp.back}</span>`}</div></div>`:(B.win?`<p class="sm">ごほうび（延長券・武器）は、はじめてたおしたときだけ。次のボスをめざそう！</p>`:'')}`
+        : `<h3 class="lose">${B.ran?'にげだした…':B.timeout?'たおしきれなかった…':'まけてしまった…'}</h3><p>大技はぼうぎょ、ボスが守ったりためたりするときは「ためる」がコツ。勉強してレベルを上げ、そうびを強くしてまた挑戦しよう！</p>`)
+        + `<p class="sm">きょう挑戦できるのは あと${left}回</p><button class="gr-close" id="gr-close">とじる</button>`;
+  }
   function showBattle(S, i, h, bo, B){
+    if (can3()) showBattle3(S, i, h, bo, B); else showBattle2(S, i, h, bo, B);
+  }
+  function showBattle2(S, i, h, bo, B){
     const o = document.createElement('div'); o.id = 'gr-ov'; o.setAttribute('role','dialog'); o.setAttribute('aria-label','ボス戦');
     const em = elemMul(h, bo);
     o.innerHTML = `<div id="gr-bt"><div class="gr-arena"><div class="gr-side"><div class="gr-fig" id="gr-hf">${heroSVG(S,120)}</div><b>あなた Lv${h.lv}</b><div class="gr-hp"><i id="gr-hh" style="width:100%"></i></div><span class="gr-hpn" id="gr-hn">${h.hp}/${h.hp}</span><span class="gr-ch" id="gr-ch" hidden>ためた力 ×2.5</span></div>
@@ -597,11 +618,7 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
       ['#gr-cmds','#gr-foot','#gr-int'].forEach(s => $(s).remove());
       bars(B.hh, B.bh);
       if (B.win) $('#gr-bf').innerHTML = bossSVG(bo,120,true);
-      const left = BOSS_TRIES - S.boss.tries;
-      $('#gr-end').innerHTML = (B.win
-        ? `<h3 class="win">${esc(bo.name)}をたおした！</h3><p>${B.t+1}ターンで勝利！ コイン +${rw.coins}${rw.first?'（はじめてたおしたボーナスつき）':''}</p>${rw.t?`<p class="gr-tk">🎟 スクリーンタイム延長券（${window.Tickets?Tickets.label(rw.t.min):''}）をゲット！</p>`:''}${rw.wp?`<div class="gr-wp" style="--rc:${RCOL[rw.wp.g.r]}">${svg(rw.wp.g,72)}<div><b style="color:${RCOL[rw.wp.g.r]}">${rw.wp.g.r}${rw.wp.isNew?'　NEW!':''}</b><br>${esc(rw.wp.g.name)}をゲット！${rw.wp.isNew?'':`<br><span class="sm">もう持っていたので強化！ コイン +${rw.wp.back}</span>`}</div></div>`:(B.win?`<p class="sm">ごほうび（延長券・武器）は、はじめてたおしたときだけ。次のボスをめざそう！</p>`:'')}`
-        : `<h3 class="lose">${B.ran?'にげだした…':B.timeout?'たおしきれなかった…':'まけてしまった…'}</h3><p>大技はぼうぎょ、ボスが守ったりためたりするときは「ためる」がコツ。勉強してレベルを上げ、そうびを強くしてまた挑戦しよう！</p>`)
-        + `<p class="sm">きょう挑戦できるのは あと${left}回</p><button class="gr-close" id="gr-close">とじる</button>`;
+      $('#gr-end').innerHTML = endHTML(S, bo, B, rw);
       if (B.win && app.fanfare) app.fanfare();
       const c = $('#gr-close'); c.focus(); c.onclick = close;
     };
@@ -611,6 +628,125 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
     o.addEventListener('keydown', e => { if (e.key==='Escape' && B.over) close(); });
     ready();
     const f = o.querySelector('.gr-cmd'); if (f) f.focus();
+  }
+
+  /* ---------- 3Dの本体（game3d.js）。使うときに読みこむ ---------- */
+  let G3 = null, g3p = null, g3bad = false;
+  const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function can3(){
+    if (g3bad) return false;
+    if (can3.ok === undefined){ try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); can3.ok = !!g; const x = g && g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) { can3.ok = false; } }
+    return can3.ok;
+  }
+  function load3(){
+    if (!g3p) g3p = import(HOME + 'game3d.js').then(m => { G3 = m; m.core.setBase(HOME + '3d/'); m.setSound(() => !!app.get().sound); return m; }).catch(e => { g3p = null; throw e; });
+    return g3p;
+  }
+  const inTime = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('時間切れ')), ms))]);
+  const eq3 = S => { const o = {}; for (const s of SLOTS){ const g = BY[S.equip[s.k]]; if (g) o[s.k] = {id:g.id, type:g.type, e:g.e}; } return o; };
+
+  /* ---------- 主人公の3D表示（ガチャ・そうびの画面。指やマウスでまわせる） ---------- */
+  let hv = null, hvBusy = false, hvSee = null;
+  function mountHero(){
+    const el = document.querySelector('.gr-view'); if (!el || !can3() || battle || document.querySelector('#g3-ov')) return;
+    if (hvSee) hvSee.disconnect();
+    hvSee = new IntersectionObserver(es => { const on = es[es.length-1].isIntersecting; if (!el.isConnected){ hvSee.disconnect(); return; } if (on) showHero(el); else if (hv && !battle) hv.pause(); }, {rootMargin:'80px'});
+    hvSee.observe(el);
+  }
+  async function showHero(el){
+    try {
+      const m = await load3(); if (!hv){ if (hvBusy) return; hvBusy = true; const v = new m.HeroView(); v.calm = calm(); await v.init(); await v.wear(eq3(app.get())); hv = v; hvBusy = false; }
+      const now = document.querySelector('.gr-view'); if (!now || battle || document.querySelector('#g3-ov')) return;
+      hv.onlost = () => { g3bad = true; hv = null; app.render(); };
+      const p = hv.wear(eq3(app.get())); now.classList.add('on'); hv.attach(now); await p;
+      if (!now.dataset.drag){ now.dataset.drag = 1; let x = null; now.addEventListener('pointerdown', e => { x = e.clientX; now.setPointerCapture(e.pointerId); }); now.addEventListener('pointermove', e => { if (x === null) return; hv.drag(e.clientX-x); x = e.clientX; }); for (const k of ['pointerup','pointercancel']) now.addEventListener(k, () => { x = null; }); }
+      const idle = window.requestIdleCallback || (f => setTimeout(f, 600)); idle(() => { m.core.load('gacha').catch(()=>{}); m.core.load('capsule').catch(()=>{}); });
+    } catch (e) { hvBusy = false; }   // 読めないときは、平面の絵のまま
+  }
+
+  /* ---------- 3Dのボス戦。ルールは showBattle2 と同じ（turn・finish を使う） ---------- */
+  async function showBattle3(S, i, h, bo, B){
+    const o = document.createElement('div'); o.id = 'gr-ov'; o.className = 'g3'; o.setAttribute('role','dialog'); o.setAttribute('aria-label','ボス戦');
+    const em = elemMul(h, bo);
+    o.innerHTML = `<div class="g3-stage" id="g3-st"><div class="g3-load" id="g3-ld"><b>${esc(bo.name)}</b><span>戦いの場所へ向かっている…</span><i></i></div></div>
+      <div class="g3-top"><div class="g3-who"><b>あなた <small>Lv${h.lv}</small></b><div class="gr-hp"><i id="gr-hh" style="width:100%"></i></div><span class="gr-hpn" id="gr-hn">${h.hp}/${h.hp}</span><span class="gr-ch" id="gr-ch" hidden>ためた力 ×2.5</span></div>
+      <div class="g3-who r"><b>${esc(bo.name)}</b><div class="gr-hp boss"><i id="gr-bh" style="width:100%"></i></div><span class="gr-hpn" id="gr-bn">${bo.hp}/${bo.hp}</span></div></div>
+      <div class="g3-title" id="g3-tt" aria-hidden="true"></div>
+      <div class="g3-low"><div class="g3-in">
+        <div class="gr-log" id="gr-log" aria-live="polite"><div>${esc(bo.name)}「${esc(bo.says)}」${em>1?'<b class="gr-wk">　弱点をついている！</b>':em<1?'<b class="gr-rs">　この武器は効きにくい…</b>':''}</div></div>
+        <div class="gr-intent" id="gr-int" aria-live="polite" hidden><span>ようす</span><b>…</b><small>　</small></div>
+        <div class="gr-cmds" id="gr-cmds">${CMDS.map(([k,n,d])=>`<button class="gr-cmd" data-cmd="${k}" disabled><b>${n}</b><span id="gr-cd-${k}">${d}</span></button>`).join('')}</div>
+        <div class="gr-foot" id="gr-foot"><span class="gr-turn" id="gr-turn"></span><span><button class="gr-run" id="g3-fast" aria-pressed="${!!S.boss.fast}">はやおくり</button> <button class="gr-run" id="gr-run">にげる</button></span></div>
+        <div class="gr-end" id="gr-end"></div></div></div>`;
+    document.body.appendChild(o); battle = {o}; document.documentElement.classList.add('g3-lock');
+    const $ = s => o.querySelector(s);
+    const drop = () => { o.remove(); document.documentElement.classList.remove('g3-lock'); };
+    let V = null, busy = true, dead = false;
+    const to2 = () => { if (dead) return; dead = true; g3bad = true; if (V) V.dispose(); drop(); battle = null; if (B.over) app.render(); else showBattle2(S, i, h, bo, B); };   // 3Dが動かなくなったら、平面の戦闘で続ける
+    try {
+      const m = await inTime(load3(), 20000); m.wake(); V = new m.Battle(); await inTime(V.init(eq3(S), bo.id.replace('b','k')), 20000); if (dead) return;
+      V.onlost = to2; V.fast = !!S.boss.fast; V.attach($('#g3-st')); V.warm(); $('#g3-ld').remove();
+    } catch (e) { return to2(); }
+    const bars = (hh, bh) => { $('#gr-hh').style.width = (hh/h.hp*100)+'%'; $('#gr-bh').style.width = (bh/bo.hp*100)+'%'; $('#gr-hn').textContent = `${hh}/${h.hp}`; $('#gr-bn').textContent = `${bh}/${bo.hp}`; };
+    const log = (txt, b) => { const p = document.createElement('div'); p.textContent = txt; if (b) p.className = 'b'; const lg = $('#gr-log'); lg.prepend(p); while (lg.children.length > 2) lg.lastChild.remove(); };
+    V.onNumber = (x, y, e) => { const n = document.createElement('div'); n.className = 'g3-num ' + (e.k==='heal' ? 'heal' : e.who==='b' ? 'bad' : '') + (e.crit||e.big||e.k==='smash' ? ' big' : ''); n.style.left = Math.min(88, Math.max(12, x*100))+'%'; n.style.top = Math.min(80, Math.max(16, y*100))+'%';
+      n.innerHTML = `${e.crit?`<small>${e.who==='h'?'かいしんの一撃！':'つうこんの一撃！'}</small>`:e.em>1?'<small>こうかばつぐん！</small>':e.blocked||e.guarded?'<small>ガード</small>':''}${e.k==='heal'?'+'+e.v:e.dmg}`; $('#g3-st').appendChild(n); setTimeout(() => n.remove(), 1300); };
+    V.title = (t, c) => { const d = $('#g3-tt'); d.textContent = t; d.style.setProperty('--tc', c); d.classList.remove('go'); void d.offsetWidth; d.classList.add('go'); };
+    const ready = () => {
+      const k = B.hide ? 'hide' : B.intent, it = INTENT[k];
+      $('#gr-int').hidden = false; $('#gr-int').className = 'gr-intent ' + k;
+      $('#gr-int').innerHTML = `<span>${esc(bo.name)}のようす</span><b>${it[0]}</b><small>${it[1]}</small>`;
+      V.intent(B.hide ? 'atk' : B.intent, B.hide);
+      $('#gr-ch').hidden = !B.ch; $('#gr-turn').textContent = `ターン ${B.t+1} / ${MAX_TURNS}`; $('#gr-cd-heal').textContent = `HPを35%回復（のこり${B.heals}回）`;
+      o.querySelectorAll('.gr-cmd').forEach(b => { b.disabled = b.dataset.cmd==='heal' && (B.heals<=0 || B.hh>=h.hp); });
+      busy = false;
+    };
+    const play = async cmd => {
+      if (busy || B.over) return; busy = true; o.querySelectorAll('.gr-cmd').forEach(b => b.disabled = true); $('#gr-int').hidden = true;
+      const ev = turn(B, h, bo, cmd, Math.random);
+      try { for (const e of ev){ let hit = false; const on = () => { if (hit) return; hit = true; bars(e.hh, e.bh); $('#gr-ch').hidden = !B.ch; }; log(evText(e, bo), e.who==='b'); await V.play(e, on); if (dead) return; on(); } }
+      catch (e) { bars(B.hh, B.bh); }
+      if (B.over){ if (B.timeout) await V.leave('timeout'); if (!dead) end(); } else ready();
+    };
+    const end = () => {
+      const rw = finish(S, i, bo, B); ['#gr-cmds','#gr-foot','#gr-int'].forEach(s => $(s).remove()); $('#gr-log').remove(); bars(B.hh, B.bh); $('#gr-ch').hidden = true;
+      $('#gr-end').innerHTML = endHTML(S, bo, B, rw); const c = $('#gr-close'); c.focus(); c.onclick = close;
+    };
+    const close = () => { dead = true; V.dispose(); drop(); battle = null; app.render(); };
+    $('#gr-cmds').addEventListener('click', e => { const b = e.target.closest('[data-cmd]'); if (b && !b.disabled){ G3.wake(); play(b.dataset.cmd); } });
+    $('#gr-run').onclick = () => { if (busy || B.over) return; B.over = true; B.ran = true; end(); };
+    $('#g3-fast').onclick = e => { S.boss.fast = V.fast = !V.fast; e.currentTarget.setAttribute('aria-pressed', V.fast); app.save(); };
+    o.addEventListener('keydown', e => { if (e.key==='Escape' && B.over) close(); });
+    try { await V.intro(); } catch (e) { /* 登場の演出がなくても戦える */ } if (dead) return;
+    ready(); const f = $('.gr-cmd'); if (f) f.focus();
+  }
+
+  /* ---------- 3Dのガチャ演出。結果はもう決まっていて、ここは見せるだけ ----------
+     list=[{r:レア度, g:そうび または t:延長券, isNew}]。見終わったら true、3Dが使えなければ false（呼び出し側が今までの演出を出す） */
+  function ticketPic(t){
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'), g = x.createLinearGradient(0,0,1024,512); [['0','#fff6d0'],['.35','#f2c44a'],['.6','#fff0b0'],['1','#c8871a']].forEach(([k,v]) => g.addColorStop(+k, v)); x.fillStyle = g; x.fillRect(0,0,1024,512);
+    x.strokeStyle = '#5a3606'; x.lineWidth = 10; x.strokeRect(26,26,972,460); x.lineWidth = 3; x.strokeRect(44,44,936,424); x.setLineDash([16,14]); x.lineWidth = 6; x.beginPath(); x.moveTo(780,44); x.lineTo(780,468); x.stroke();
+    x.fillStyle = '#3a2204'; x.textAlign = 'center'; const f = z => { x.font = `900 ${z}px "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif`; }; f(54); x.fillText('スクリーンタイム延長券', 412, 140, 680); f(170); x.fillText(tkLabel(t), 412, 350, 680); f(120); x.fillText(t.r||'', 880, 300, 180); return c;
+  }
+  async function pull3(list){
+    if (!can3() || calm() || battle || document.querySelector('#g3-ov')) return false;
+    const best = list.reduce((a,x,i) => RARS.indexOf(x.r) > RARS.indexOf(list[a].r) ? i : a, 0), b = list[best];
+    const o = document.createElement('div'); o.id = 'g3-ov'; o.setAttribute('role','dialog'); o.setAttribute('aria-label','ガチャ');
+    o.innerHTML = `<div class="g3-stage" id="g3-gs"><div class="g3-load"><span>ガチャの準備中…</span><i></i></div></div><div class="g3-say" aria-hidden="true"></div><div class="g3-card" aria-live="polite"></div><button class="g3-next">スキップ</button>`;
+    document.body.appendChild(o); document.documentElement.classList.add('g3-lock'); const $ = s => o.querySelector(s), btn = $('.g3-next'); btn.focus();
+    if (G3) G3.wake(); let V = null, shown = 0, ok = true, quit = null; const done = new Promise(r => { quit = r; });
+    const tap = () => { if (!V) return; if (shown){ if (Date.now()-shown > 550) quit(); } else V.skip(); };
+    o.addEventListener('click', tap); o.addEventListener('keydown', e => { if (e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); tap(); } });
+    try {
+      const m = await inTime(load3(), 9000); m.wake(); const v = new m.Gacha();
+      await inTime(v.init(list.map(x => { const p = x.t ? ticketPic(x.t) : null; return {r:x.r, id:x.g && x.g.id, ticket:p, icon:p || `${HOME}3d/icon/${x.g.id}.webp`}; }), best), 9000);
+      v.onlost = () => { g3bad = true; quit(); };
+      v.onsay = (t, c) => { const s = $('.g3-say'); s.textContent = t; s.style.setProperty('--tc', c || '#dfe8ff'); s.classList.remove('go'); void s.offsetWidth; if (t) s.classList.add('go'); };
+      v.onshow = () => { shown = Date.now(); $('.g3-say').textContent = ''; btn.textContent = list.length > 1 ? 'ぜんぶ見る' : 'つぎへ'; const n = RARS.indexOf(b.r)+1;
+        $('.g3-card').innerHTML = `<div class="g3-rr ${b.r}" style="--rc:${RCOL[b.r]}">${'★'.repeat(n)}<b>${b.r}</b></div><h3>${b.t ? '延長券 '+esc(tkLabel(b.t)) : esc(b.g.name)}</h3>${b.t || b.isNew ? '<span class="g3-new">'+(b.t?'ゲット！':'NEW!')+'</span>' : '<span class="g3-new up">強化！</span>'}`; $('.g3-card').classList.add('on'); };
+      V = v; v.attach($('#g3-gs')); $('.g3-load').remove(); v.play(); await done;
+    } catch (e) { ok = false; }
+    if (V) V.dispose(); o.remove(); document.documentElement.classList.remove('g3-lock'); return ok;
   }
 
   /* ---------- 延長券 → そうび交換 ----------
@@ -757,6 +893,32 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
 .gr-xsum{font-size:14px;padding:8px;border-radius:6px;background:rgba(5,7,12,.6)}
 .gr-xbtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.gr-xbtns button:disabled{opacity:.4;cursor:default}
 .gr-xres{align-items:center;text-align:center}.gr-xr{font-size:26px;font-weight:900;letter-spacing:.1em;text-shadow:0 0 14px currentColor}
+.g3-ico{position:relative;display:inline-block;flex:none;max-width:100%}.g3-ico img{display:block;width:100%;height:100%;object-fit:contain}.g3-spk{position:absolute!important;inset:0;width:100%!important;height:100%!important;pointer-events:none}
+.g3-ico.LR::before{content:"";position:absolute;inset:-8%;border-radius:50%;background:repeating-conic-gradient(rgba(255,243,200,.5) 0 8deg,transparent 8deg 30deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 70%);mask:radial-gradient(circle,#000 20%,transparent 70%);animation:grlr 12s linear infinite}.g3-ico.LR img{position:relative}
+.g3-boss{display:block;max-width:100%;height:auto;object-fit:contain}.g3-boss.hurt{filter:grayscale(1) brightness(.6)}
+.gr-view{position:relative;width:230px;height:300px;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle at 50% 45%,rgba(90,130,255,.28),transparent 65%);touch-action:pan-y;cursor:grab}.gr-view.on>svg{display:none}.gr-view:active{cursor:grabbing}
+.gr-view .g3-hint{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:11px;color:#a8b0cc;pointer-events:none;opacity:0}.gr-view.on .g3-hint{opacity:1}
+.g3-canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;animation:g3in .35s}@keyframes g3in{from{opacity:0}}
+.g3-lock,.g3-lock body{overflow:hidden!important}
+#gr-ov.g3,#g3-ov{position:fixed;inset:0;z-index:90;padding:0;background:#04050d;display:flex;align-items:stretch;flex-direction:column;overflow:hidden;color:#f4f1ff;font-family:inherit;user-select:none;-webkit-user-select:none}
+.g3-stage{position:relative;flex:1 1 0;min-height:0;overflow:hidden}
+.g3-load{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#c8d0e8;font-size:14px}.g3-load b{font-size:24px;letter-spacing:.1em;color:#f3e3b0;text-shadow:0 0 14px #c89a2a}.g3-load i{width:160px;height:4px;border-radius:2px;background:linear-gradient(90deg,transparent,#7ab0ff,transparent) 0/50% 100% no-repeat #1a2140;animation:g3ld 1s linear infinite}@keyframes g3ld{from{background-position:-100% 0}to{background-position:200% 0}}
+.g3-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:14px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 22px;background:linear-gradient(180deg,rgba(2,3,10,.8),transparent);pointer-events:none}
+.g3-who{flex:1 1 0;max-width:380px;min-width:0;display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-shadow:0 1px 3px #000}.g3-who.r{align-items:flex-end;text-align:right}.g3-who b{font-size:15px;letter-spacing:.06em}.g3-who .gr-hp{height:11px;transform:skewX(-14deg);border-color:#c8d0e8}.g3-who.r .gr-hp i{margin-left:auto}.g3-who .gr-hp i{transition:width .45s cubic-bezier(.2,.8,.3,1)}
+.g3-low{position:relative;flex:none;max-height:62%;overflow-y:auto;background:linear-gradient(180deg,#1a2450,#090d20);border-top:2px solid #e8ecf8;box-shadow:0 -8px 24px rgba(0,0,0,.5);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+.g3-in{width:min(760px,100%);margin:0 auto;display:flex;flex-direction:column;gap:8px;user-select:text}.g3-low .gr-log{min-height:2.9em;font-size:14px}.g3-low .gr-log div:nth-child(2){opacity:.6;font-size:12px}.g3-low .gr-intent[hidden]{display:grid;visibility:hidden}.g3-low .gr-intent{padding:6px 12px}.g3-low .gr-cmd{padding:10px 4px}
+#g3-fast[aria-pressed=true]{background:#f3e3b0;color:#1a1408;border-color:#f3e3b0}
+.g3-num{position:absolute;transform:translate(-50%,-50%);font-weight:900;font-size:clamp(34px,7vmin,58px);font-style:italic;color:#fff;-webkit-text-stroke:2px #141020;paint-order:stroke fill;text-shadow:0 3px 0 #141020,0 0 16px rgba(255,190,90,.9);animation:g3num 1.25s cubic-bezier(.2,.9,.3,1) both;pointer-events:none;text-align:center;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;z-index:2}.g3-num small{display:block;font-size:.36em;margin-bottom:3px;color:#ffe08a;-webkit-text-stroke:1px #141020}
+.g3-num.big{font-size:clamp(50px,11vmin,92px);color:#ffe9a0;text-shadow:0 4px 0 #7a1a08,0 0 26px #ff7a2a}.g3-num.bad{color:#ff9a8a;text-shadow:0 3px 0 #30060a,0 0 14px #ff2a3a}.g3-num.heal{color:#9affc4;text-shadow:0 3px 0 #06301a,0 0 14px #2ae08a}
+@keyframes g3num{0%{opacity:0;transform:translate(-50%,-20%) scale(2.1)}14%{opacity:1;transform:translate(-50%,-50%) scale(.94)}22%{transform:translate(-50%,-50%) scale(1.06)}70%{opacity:1;transform:translate(-50%,-75%)}100%{opacity:0;transform:translate(-50%,-120%)}}
+.g3-title{position:absolute;top:22%;left:0;right:0;text-align:center;font-size:clamp(24px,6.4vmin,52px);font-weight:900;font-style:italic;letter-spacing:.12em;color:#fff;text-shadow:0 0 18px var(--tc),0 0 4px var(--tc),0 3px 0 #0a0814;padding:.35em 0;background:linear-gradient(90deg,transparent,rgba(4,4,14,.72) 25%,rgba(4,4,14,.72) 75%,transparent);opacity:0;pointer-events:none;z-index:2}.g3-title.go{animation:g3tt 1.5s both}@keyframes g3tt{0%{opacity:0;transform:translateX(-40%) skewX(-20deg)}16%{opacity:1;transform:none}80%{opacity:1;transform:translateX(1.5%)}100%{opacity:0;transform:translateX(30%)}}
+#g3-ov{cursor:pointer}.g3-say{position:absolute;left:0;right:0;bottom:17%;text-align:center;font-size:clamp(20px,5vmin,38px);font-weight:900;letter-spacing:.08em;text-shadow:0 0 16px var(--tc),0 2px 6px #000;pointer-events:none}.g3-say.go{animation:g3say .5s cubic-bezier(.2,1.6,.4,1) both}@keyframes g3say{from{opacity:0;transform:scale(1.7)}}
+.g3-card{position:absolute;left:0;right:0;bottom:calc(70px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px 12px 8px;opacity:0;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(3,4,12,.72) 45%,transparent)}.g3-card.on{animation:g3card .7s .35s cubic-bezier(.2,1.3,.4,1) both}@keyframes g3card{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+.g3-card h3{margin:0;font-size:clamp(22px,5.4vmin,40px);letter-spacing:.06em;text-align:center;color:#fff;text-shadow:0 2px 8px #000}.g3-rr{font-size:20px;color:#ffd34d;text-shadow:0 0 10px #c88a1a;letter-spacing:.06em}.g3-rr b{margin-left:8px;font-size:32px;font-style:italic;color:#fff;text-shadow:0 0 14px var(--rc),0 0 4px var(--rc),0 0 24px var(--rc)}.g3-new{font-weight:900;font-size:14px;padding:2px 12px;border-radius:99px;background:#ff3d5a;color:#fff}.g3-new.up{background:#2a7ae0}
+.g3-next{position:absolute;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));font:inherit;font-weight:900;font-size:14px;letter-spacing:.08em;padding:9px 20px;border-radius:99px;border:1px solid rgba(232,236,248,.7);background:rgba(8,10,26,.6);color:#fff;cursor:pointer}
+@media (max-width:520px){.g3-low .gr-cmd{padding:7px 4px}.g3-low .gr-cmd b{font-size:15px}.g3-who b{font-size:13px}}
+@media (max-height:520px){.g3-low .gr-cmds{grid-template-columns:repeat(4,minmax(0,1fr))}.g3-low .gr-cmd span,.g3-low .gr-intent small{display:none}.g3-low .gr-log{min-height:1.4em}.g3-low .gr-log div:nth-child(2){display:none}.g3-low{padding-top:6px}.g3-in{gap:4px}}
+@media (prefers-reduced-motion:reduce){.g3-ico.LR::before,.g3-title.go,.g3-num{animation-duration:.01s}.g3-num{animation:none}.g3-title.go{animation:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.gr-fig.hit{animation:none}.gr-hp i{transition:none}}`;
 
   function itemHTML(S, g){
@@ -772,9 +934,10 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
     const list = LIST.filter(g=>g.s===ui.slot && (ui.rar==='all'||g.r===ui.rar) && (!ui.own||S.gear[g.id]));
     const slotOwn = LIST.filter(g=>g.s===ui.slot && S.gear[g.id]).length;
     const left = BOSS_TRIES - S.boss.tries;
+    setTimeout(mountHero, 0);   // 画面に入ったあとで、主人公を3Dにさしかえる
     return `<div class="gr">
       <section class="gr-hero gr-win">
-        <div>${heroSVG(S,150)}</div>
+        <div class="gr-view" aria-hidden="true">${hv?'':heroSVG(S,150)}<span class="g3-hint">◀ 指でまわせるよ ▶</span></div>
         <div class="gr-stats">
           <div class="gr-lv"><h3>主人公</h3><span>Lv</span><b class="num">${lv}</b><span class="gr-muted">正解した問題 ${have}問${lv<99?`（次のレベルまで あと${need-have}問）`:''}</span></div>
           <div class="gr-bar" aria-hidden="true"><i style="width:${pct}%"></i></div>
@@ -828,5 +991,5 @@ a|LR|ゼニスオーブ|orb|138|かさねた努力のすべてが、ひとつの
     });
   }
 
-  window.Gear = {init, migrate, draw, undraw, svg, heroSVG, bossSVG, section, reportLine, stats, LIST, BY, BOSSES, sim, smart, mash, exchange, SLOTS};
+  window.Gear = {init, migrate, draw, undraw, svg, noImg, pull3, heroSVG, bossSVG, section, reportLine, stats, LIST, BY, BOSSES, sim, smart, mash, exchange, SLOTS};
 })();
