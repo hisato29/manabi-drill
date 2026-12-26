@@ -9,6 +9,9 @@
 <script src="tickets.js"></script>
 <script src="gear.js"></script>
 <script src="c1-scisoc.js"></script>
+<script src="c1-kentei-eiken.js"></script>
+<script src="c1-kentei-kanken.js"></script>
+<script src="c1-kentei.js"></script>
 </head>
 <body>
 <title>中1まなびクエスト</title>
@@ -26,6 +29,8 @@
   --jpn:#c2414b; --jpn-soft:#fbe3e5;
   --sci:#7a4fb5; --sci-soft:#eee5f8;
   --soc:#a8681a; --soc-soft:#f8ecd9;
+  --eiken:#0e7f95; --eiken-soft:#d9f1f5;
+  --kanken:#b0407f; --kanken-soft:#f9e2ef;
   --ok:#1f9d55; --ok-soft:#dcf5e6; --ng:#d23f3f; --ng-soft:#fde2e2;
   --gold:#d9a21b;
   --f-head:"Zen Maru Gothic","Hiragino Maru Gothic ProN","BIZ UDPGothic",sans-serif;
@@ -35,12 +40,12 @@
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#141a1a; --paper:#1d2525; --ink:#e7efed; --sub:#9aaba8; --line:#2f3b3a;
   --accent:#f08a47; --accent-ink:#1a1209; --soft:#3a2a1f;
-  --math:#7aa8f0; --math-soft:#1f2c42; --eng:#4fcf9f; --eng-soft:#163429; --jpn:#f0838b; --jpn-soft:#3a1f22; --sci:#b99af0; --sci-soft:#2a2140; --soc:#e6b060; --soc-soft:#3a2c16;
+  --math:#7aa8f0; --math-soft:#1f2c42; --eng:#4fcf9f; --eng-soft:#163429; --jpn:#f0838b; --jpn-soft:#3a1f22; --sci:#b99af0; --sci-soft:#2a2140; --soc:#e6b060; --soc-soft:#3a2c16; --eiken:#58c4d8; --eiken-soft:#12343b; --kanken:#ee8fc4; --kanken-soft:#3b1c2f;
   --ok:#4fd08a; --ok-soft:#173826; --ng:#f07a7a; --ng-soft:#3d1e1e; --gold:#f0c14a; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#141a1a; --paper:#1d2525; --ink:#e7efed; --sub:#9aaba8; --line:#2f3b3a;
   --accent:#f08a47; --accent-ink:#1a1209; --soft:#3a2a1f;
-  --math:#7aa8f0; --math-soft:#1f2c42; --eng:#4fcf9f; --eng-soft:#163429; --jpn:#f0838b; --jpn-soft:#3a1f22; --sci:#b99af0; --sci-soft:#2a2140; --soc:#e6b060; --soc-soft:#3a2c16;
+  --math:#7aa8f0; --math-soft:#1f2c42; --eng:#4fcf9f; --eng-soft:#163429; --jpn:#f0838b; --jpn-soft:#3a1f22; --sci:#b99af0; --sci-soft:#2a2140; --soc:#e6b060; --soc-soft:#3a2c16; --eiken:#58c4d8; --eiken-soft:#12343b; --kanken:#ee8fc4; --kanken-soft:#3b1c2f;
   --ok:#4fd08a; --ok-soft:#173826; --ng:#f07a7a; --ng-soft:#3d1e1e; --gold:#f0c14a; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -96,6 +101,8 @@ nav.tabs .badge{background:var(--ng);color:#fff;border-radius:999px;font-size:.7
 .chip.jpn{background:var(--jpn-soft);color:var(--jpn)}
 .chip.sci{background:var(--sci-soft);color:var(--sci)}
 .chip.soc{background:var(--soc-soft);color:var(--soc)}
+.chip.eiken{background:var(--eiken-soft);color:var(--eiken)}
+.chip.kanken{background:var(--kanken-soft);color:var(--kanken)}
 .chip.gray{background:var(--bg);color:var(--sub);border:1px solid var(--line)}
 .chip.ok{background:var(--ok-soft);color:var(--ok)}
 .chip.ng{background:var(--ng-soft);color:var(--ng)}
@@ -117,6 +124,8 @@ nav.tabs .badge{background:var(--ng);color:#fff;border-radius:999px;font-size:.7
 .subjtabs button[aria-pressed="true"].jpn{border-color:var(--jpn);background:var(--jpn-soft);color:var(--jpn)}
 .subjtabs button[aria-pressed="true"].sci{border-color:var(--sci);background:var(--sci-soft);color:var(--sci)}
 .subjtabs button[aria-pressed="true"].soc{border-color:var(--soc);background:var(--soc-soft);color:var(--soc)}
+.subjtabs button[aria-pressed="true"].eiken{border-color:var(--eiken);background:var(--eiken-soft);color:var(--eiken)}
+.subjtabs button[aria-pressed="true"].kanken{border-color:var(--kanken);background:var(--kanken-soft);color:var(--kanken)}
 .chap{display:flex;flex-direction:column;gap:6px}
 .chap>h3{font-size:.85rem;color:var(--sub);letter-spacing:.06em}
 .unit{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--paper);text-align:left;width:100%}
@@ -134,6 +143,7 @@ nav.tabs .badge{background:var(--ng);color:#fff;border-radius:999px;font-size:.7
 .qtext{font-size:1.35rem;font-family:var(--f-head);font-weight:700;line-height:1.6;word-break:break-word;font-variant-numeric:tabular-nums}
 .qtext u{text-decoration:none;border-bottom:3px solid var(--accent);padding:0 2px}
 .qtext .eq{font-family:var(--f-body);letter-spacing:.02em}
+.kpass{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:1.05rem;line-height:1.75;overflow-wrap:anywhere}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media (max-width:560px){.choices{grid-template-columns:1fr}}
 .choice{border:2px solid var(--line);background:var(--paper);border-radius:12px;padding:12px 14px;text-align:left;font-size:1.1rem;display:flex;gap:10px;align-items:center;min-width:0}
@@ -262,7 +272,7 @@ select{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--l
 
 <div class="wrap">
   <header class="top">
-    <div class="brand"><h1>中1まなびクエスト</h1><span class="tag">数学・英語・国語</span></div>
+    <div class="brand"><h1>中1まなびクエスト</h1><span class="tag">5教科＋英検・漢検</span></div>
     <div class="stats" id="stats"></div>
   </header>
   <nav class="tabs" id="tabs" role="tablist"></nav>
@@ -312,8 +322,8 @@ function parseLin(s){
   return {a,b};}
 
 /* ====== 問題をつくる関数 ====== */
-const SUBJ={math:{name:'数学',cls:'math'},eng:{name:'英語',cls:'eng'},jpn:{name:'国語',cls:'jpn'},sci:{name:'理科',cls:'sci'},soc:{name:'社会',cls:'soc'}};
-const SK=Object.keys(SUBJ);
+const SUBJ={math:{name:'数学',cls:'math'},eng:{name:'英語',cls:'eng'},jpn:{name:'国語',cls:'jpn'},sci:{name:'理科',cls:'sci'},soc:{name:'社会',cls:'soc'},eiken:{name:'英検',cls:'eiken'},kanken:{name:'漢検',cls:'kanken'}};
+const SK=['math','eng','jpn','sci','soc']; // 学校の教科（きょうのメニュー・進度）。英検・漢検（c1-kentei.js）はふくまない
 function C(q,ans,choices,exp,extra){return Object.assign({kind:'choice',q,ans,choices:shuffle(choices.includes(ans)?choices:[ans].concat(choices)),exp},extra||{});}
 function I(q,ans,accept,exp,extra){return Object.assign({kind:'input',q,ans,accept,exp},extra||{});}
 function fromBank(bank,make){return ()=>{const i=R(0,bank.length-1);const o=make(bank[i],i,bank);o.bid=i;return o;};}
@@ -563,6 +573,7 @@ const U=Object.fromEntries(UNITS.map(u=>[u.id,u]));
 const DEFAULT_CUR={math:'m_hanpi',eng:'e_s3',jpn:'j_hinshi',sci:'c_s_state',soc:'c_g_samerica'}; // 12月時点の推測（理科・社会は教科書や学校で順番がちがうので「設定」で合わせる）
 
 function makeQ(uid){const u=U[uid];const o=u.g();o.unit=uid;o.subj=u.s;o.id=uid+(o.bid!=null?'#'+o.bid:':'+o.q);return o;}
+Kentei.UNITS.forEach(u=>{U[u.id]=u;}); // 検定の単元は U にだけ足す（UNITS＝学校の単元には入れない）
 
 /* ====== 保存 ====== */
 const KEY='chu1-manabi-v1';
@@ -691,8 +702,9 @@ function shuffleKeepReviewFirst(qs){const r=qs.filter(q=>q.review),o=shuffle(qs.
 const BADGES=[
  ['first','はじめの一歩','はじめて1問正解','1'],['d3','3日れんぞく','3日続けて学習','3'],['d7','1週間れんぞく','7日続けて学習','7'],['d30','30日れんぞく','30日続けて学習','30'],
  ['c10','10コンボ','10問連続正解','C'],['perfect','パーフェクト','きょうのメニュー全問正解','P'],['ov10','苦手ハンター','まちがえた問題を10問克服','H'],
- ['ok100','100問正解','合計100問正解','百'],['math50','数学マスター','数学で50問正解','数'],['eng50','英語マスター','英語で50問正解','英'],['jpn50','国語マスター','国語で50問正解','国']];
-function checkBadges(){const got=[];const st=streak();const cond={first:S.totalOk>=1,d3:st>=3,d7:st>=7,d30:st>=30,c10:S.maxCombo>=10,perfect:S.perfect>=1,ov10:S.overcome>=10,ok100:S.totalOk>=100,math50:S.subjOk.math>=50,eng50:S.subjOk.eng>=50,jpn50:S.subjOk.jpn>=50};
+ ['ok100','100問正解','合計100問正解','百'],['math50','数学マスター','数学で50問正解','数'],['eng50','英語マスター','英語で50問正解','英'],['jpn50','国語マスター','国語で50問正解','国'],
+ ...Kentei.COURSES.map(c=>['mock_'+c.id,c.name+' 合格ライン','ミニ模試で'+c.pass+'%以上',c.name.slice(-2,-1)])];
+function checkBadges(){const got=[];const st=streak();const cond={first:S.totalOk>=1,d3:st>=3,d7:st>=7,d30:st>=30,c10:S.maxCombo>=10,perfect:S.perfect>=1,ov10:S.overcome>=10,ok100:S.totalOk>=100,math50:S.subjOk.math>=50,eng50:S.subjOk.eng>=50,jpn50:S.subjOk.jpn>=50};Kentei.COURSES.forEach(c=>cond['mock_'+c.id]=Kentei.passed(c.id));
   for(const [id,name] of BADGES){if(cond[id]&&!S.badges[id]){S.badges[id]=today();got.push(name);}}return got;}
 
 /* ====== ガチャ（小4版と共通の仕組み） ====== */
@@ -762,7 +774,7 @@ function pullShow(n,res,best,seen){
 
 /* ====== 画面 ====== */
 let tab='home',practiceSubj='math',quiz=null;
-const TABS=[['home','きょう'],['practice','練習'],['review','復習'],['gacha','ガチャ'],['record','記録'],['settings','設定']];
+const TABS=[['home','きょう'],['practice','練習'],['kentei','検定'],['review','復習'],['gacha','ガチャ'],['record','記録'],['settings','設定']];
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2200);}
 function renderTop(){const lv=level(),st=streak();
   $('#stats').innerHTML=`<span class="stat fire" title="連続学習日数"><span class="k">れんぞく</span><span class="num">${st}</span>日</span>
@@ -772,9 +784,9 @@ function renderTop(){const lv=level(),st=streak();
   const wn=Object.keys(S.wrong).length;
   $('#tabs').innerHTML=TABS.map(([id,n])=>`<button role="tab" aria-selected="${tab===id&&!quiz}" data-tab="${id}">${n}${id==='review'&&wn?`<span class="badge">${wn}</span>`:''}${id==='gacha'&&S.coins>=COST?`<span class="badge" style="background:var(--accent)">${Math.floor(S.coins/COST)}回</span>`:''}</button>`).join('');}
 function go(t){tab=t;quiz=null;render();window.scrollTo(0,0);}
-function render(){renderTop();const v=$('#view');
+function render(){Kentei.stop();renderTop();const v=$('#view');
   if(quiz){renderQuiz();return;}
-  v.innerHTML=({home:vHome,practice:vPractice,review:vReview,gacha:vGacha,record:vRecord,settings:vSettings})[tab]();
+  v.innerHTML=({home:vHome,practice:vPractice,kentei:Kentei.view,review:vReview,gacha:vGacha,record:vRecord,settings:vSettings})[tab]();
   if(tab==='gacha'){let ch=false;for(const k in S.seen)if(S.seen[k]===false){S.seen[k]=true;ch=true;}if(ch)save();}
   if(tab==='settings')bindSettings();}
 
@@ -808,6 +820,7 @@ function vHome(){
     <div class="row" style="justify-content:space-between"><h3>スタンプカード（2週間）</h3><span class="small muted">★＝メニュー完了</span></div>
     <div class="stamps">${stampsHTML()}</div>
   </section>
+  ${Kentei.homePanel()}
   <div class="grid2">
     <section class="panel"><h3>まちがえた問題</h3>
       <p>${wn?`<b class="num" style="font-size:1.6rem">${wn}</b> 問がのこっています。2回つづけて正解すると「克服」！`:'いまは0問。この調子！'}</p>
@@ -823,7 +836,7 @@ function vPractice(){
   const list=UNITS.filter(u=>u.s===practiceSubj);const ci=list.findIndex(u=>u.id===S.cur[practiceSubj]);
   const chs=[];list.forEach((u,i)=>{let c=chs.find(x=>x.ch===u.ch);if(!c){c={ch:u.ch,us:[]};chs.push(c);}c.us.push([u,i]);});
   return `<section class="panel">
-    <div class="subjtabs">${Object.entries(SUBJ).map(([k,v])=>`<button class="${k}" aria-pressed="${practiceSubj===k}" data-subj="${k}">${v.name}</button>`).join('')}</div>
+    <div class="subjtabs">${SK.map(k=>`<button class="${k}" aria-pressed="${practiceSubj===k}" data-subj="${k}">${SUBJ[k].name}</button>`).join('')}</div>
     ${extraLine()?`<p class="small" style="font-weight:700">${extraLine()}</p>`:''}
     <p class="small muted">単元を選ぶと10問出ます。<span class="chip gray">予習</span> はまだ学校で習っていない（と設定されている）単元です。</p>
     ${chs.map(c=>`<div class="chap"><h3>${esc(c.ch)}</h3>${c.us.map(([u,i])=>{const a=unitAcc(u.id),r=a.r==null?0:a.r,col=r>=.8?'var(--ok)':r>=.6?'var(--gold)':'var(--ng)';
@@ -910,8 +923,8 @@ async function parentSave(){const msg=t=>{$('#pinMsg').textContent=t;},v=Number(
 /* ====== 親への報告 ====== */
 function reportText(){
   const d=today(),x=S.days[d]||{n:0,ok:0,sec:0},lg=S.log[d]||{};
-  const per=Object.fromEntries(SK.map(s=>[s,[0,0]])),bad=[];
-  for(const [uid,[o,n]] of Object.entries(lg)){const u=U[uid];if(!u)continue;per[u.s][0]+=o;per[u.s][1]+=n;if(o<n)bad.push(`${SUBJ[u.s].name}「${u.name}」${o}/${n}`);}
+  const per=Object.fromEntries(Object.keys(SUBJ).map(s=>[s,[0,0]])),bad=[];
+  for(const [uid,[o,n]] of Object.entries(lg)){const u=U[uid];if(!u)continue;per[u.s][0]+=o;per[u.s][1]+=n;if(o<n)bad.push(`${SK.includes(u.s)?SUBJ[u.s].name:''}「${u.name}」${o}/${n}`);}
   const D=S.daily&&S.daily.date===d?S.daily:null;
   const L=[];
   L.push(`【中1まなびクエスト 学習報告】${S.name?S.name+' ':''}${d.replace(/-/g,'/')}`);
@@ -921,7 +934,8 @@ function reportText(){
     L.push(`・追加練習：${extraUsed()}セット（上限 ${extraMax()<0?'なし':extraMax()+'セット'}）`);
     L.push(`・解いた問題：${x.n}問（正解 ${x.ok}問・${Math.round(x.ok/x.n*100)}%）`);
     if(D&&D.parts)L.push('・きょうのメニュー：'+D.parts.map(p=>`${SUBJ[p.subj].name} ${p.done?`完了 ${p.score}/${p.qs.length}`:p.pos?`とちゅう ${p.pos}/${p.qs.length}`:'未着手'}`).join('、')+(D.done?'（全部完了）':''));
-    L.push('・教科別：'+SK.filter(s=>per[s][1]).map(s=>`${SUBJ[s].name} ${per[s][0]}/${per[s][1]}`).join('、'));
+    if(SK.some(s=>per[s][1]))L.push('・教科別：'+SK.filter(s=>per[s][1]).map(s=>`${SUBJ[s].name} ${per[s][0]}/${per[s][1]}`).join('、'));
+    {const k=Kentei.reportLine();if(k)L.push('・検定コース：'+k);}
     if(bad.length)L.push('・まちがえた単元：'+bad.join('、'));
   }
   if(D&&D.ai&&D.parentNote)L.push('・きょうの問題のねらい：'+D.parentNote);
@@ -962,18 +976,19 @@ function startQuiz(qs,title,mode,part,free){if(!qs.length){toast('問題があ�
 function renderQuiz(){
   const Q=quiz;
   if(Q.i>=Q.qs.length){renderResult();return;}
-  const q=Q.qs[Q.i],u=U[q.unit];
+  const q=Q.qs[Q.i],u=U[q.unit];Kentei.stop();
   $('#view').innerHTML=`<section class="panel quiz ${Q.combo>=5?'fever':''}">
    <div class="row" id="vs" style="justify-content:center">${vsHTML()}</div>
    <div class="qhead"><div class="row"><span class="chip ${q.subj}">${SUBJ[q.subj].name}</span><span class="small muted">${esc(u?u.name:'')}</span>${q.review?'<span class="chip ng">復習</span>':''}</div>
      <div class="row small"><span class="combo" id="combo">${Q.combo>=2?Q.combo+'コンボ！':''}</span><span class="num muted">${Q.i+1} / ${Q.qs.length}</span><button class="btn sm ghost" data-act="quit">やめる</button></div></div>
    <div class="prog"><i style="width:${Q.i/Q.qs.length*100}%"></i></div>
    <div class="qtext">${rich(q.q)}</div>
+   ${Kentei.quizExtra(q)}
    ${q.kind==='choice'?`<div class="choices">${q.choices.map((c,k)=>`<button class="choice" data-choice="${k}"><span class="kbd">${k+1}</span><span>${esc(c)}</span></button>`).join('')}</div>`
      :`<form class="ansrow" id="ansform" autocomplete="off"><input id="ans" type="text" inputmode="text" aria-label="答え" placeholder="${esc(q.hint||'答えを入力')}"><button class="btn" type="submit">こたえる</button></form><p class="hint">${q.check==='num'||q.check==='lin'?'マイナスは「-」でOK。全角でも大丈夫。':''}</p>`}
    <div id="fb"></div></section>`;
-  Q.answered=false;
-  if(q.kind==='input'){const f=$('#ansform');f.onsubmit=e=>{e.preventDefault();const v=$('#ans').value;if(!v.trim()){toast('答えを入力してね');return;}answer(v);};setTimeout(()=>{const a=$('#ans');if(a)a.focus();},30);}
+  Q.answered=false;if(q.say)Kentei.speak(q);
+  if(q.kind==='input'){const f=$('#ansform');f.onsubmit=e=>{e.preventDefault();let v=$('#ans').value;if(!v.trim()){toast('答えを入力してね');return;}if(q.check==='kana'){v=v.trim().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));if(!/^[ぁ-ゖー]+$/.test(v)){toast('ひらがなだけで答えてね');return;}}answer(v);};setTimeout(()=>{const a=$('#ans');if(a)a.focus();},30);}
 }
 function isRight(q,v){
   if(q.kind==='choice')return v===q.ans;
@@ -1011,7 +1026,7 @@ function answer(v){
   const lv0=level().l,wasWrong=!!S.wrong[q.id],prevCombo=Q.combo;
   if(ok){Q.ok++;Q.combo++;const fever=Q.combo>=10;gain=(10+Math.min(10,(Q.combo-1)*2))*(fever?2:1);S.xp+=gain;Q.xp+=gain;
     S.coinFrac=(S.coinFrac||0)+(Q.combo>=5?1:.5);coin=Math.floor(S.coinFrac);S.coinFrac-=coin;if(Math.random()<.04){coin+=5;lucky=true;}giveCoins(coin);Q.coins=(Q.coins||0)+coin;
-    S.totalOk++;S.subjOk[q.subj]++;S.maxCombo=Math.max(S.maxCombo,Q.combo);
+    S.totalOk++;S.subjOk[q.subj]=(S.subjOk[q.subj]||0)+1;S.maxCombo=Math.max(S.maxCombo,Q.combo);
     const w=S.wrong[q.id];if(w){w.ok++;w.last=Date.now();if(w.ok>=2){delete S.wrong[q.id];S.overcome++;q._over=true;giveCoins(3,'克服');}}
     if(S.taunt){if(q._over){rival='くっ、取り返されたー！次は負けねーからな！';mood='sad';}
       else if(Q.miss>0){rival=pick(['ぐぬぬ…やるな！','ちっ、今のはまぐれだろ？','な、なかなかやるじゃねーか…']);mood='sad';}
@@ -1034,6 +1049,7 @@ function answer(v){
    ${rival?`<div class="rival ${ok?'lose':''}">${rivalSVG(mood)}<div class="bubble"><b>${RIVAL}</b>　${esc(rival)}</div></div>`:''}
    ${ok?'':`<div>正しい答え：<b>${esc(q.ans)}</b>${q.kind==='input'?`　<span class="small muted">（きみの答え：${esc(v)}）</span>`:''}</div>`}
    ${q._over?'<div class="chip ok">2回連続正解！この問題を克服しました</div>':''}
+   ${q.say?Kentei.scriptHTML(q):''}
    <div class="exp small">${esc(q.exp)}</div>
    <div><button class="btn" id="next">${Q.i+1<Q.qs.length?'次へ':'結果を見る'}（Enter）</button></div></div>`;
   $('#next').onclick=next;setTimeout(()=>$('#next').focus(),30);renderTop();
@@ -1057,6 +1073,7 @@ function renderResult(){
       if(D.parts.every(x=>x.done)&&!D.done){D.done=true;D.score=D.parts.reduce((a,x)=>a+x.score,0);const T=D.parts.reduce((a,x)=>a+x.qs.length,0);bonus=30;S.xp+=bonus;Q.xp+=bonus;
         S.days[today()]=S.days[today()]||{n:0,ok:0};S.days[today()].daily=true;if(D.score===T)S.perfect++;giveCoins(10,'メニュー全部クリア');extra+=' 全教科ぜんぶ完了！ボーナス +30 XP・+10コイン、スタンプをゲット。';Q.allDone=true;}
       else extra+=` のこり：${D.parts.filter(x=>!x.done).map(x=>SUBJ[x.subj].name).join('・')}`;}}
+  if(Q.mock&&!Q.mr)Q.mr=Kentei.finishMock(Q.mock,Q.qs,Q.wrongs);
   const nb=checkBadges();if(nb.length)giveCoins(20*nb.length,'バッジ');{const lvB=level().l;if(lvB>lvA){giveCoins(3*(lvB-lvA),'レベルアップ');setTimeout(()=>showLevelUp(lvB),600);}}save();renderTop();flushTickets();if((Q.ok===n||Q.allDone)&&!Q.cf){Q.cf=true;confetti();sfx('SR');}
   if(!Q.sent){Q.sent=true;sendReport(Q);}
   const rv=Q.rv||0,rc=!S.taunt?'':Q.ok===n?'ば、ばかな…全問正解だと…！？今日はお前の完勝だ…':Q.ok>rv*3?'くっ…今日はお前の勝ちだ。でも明日はそうはいかねーぞ！':Q.ok>rv?'まあまあだな。でも取られた問題はオレがもらっとくぜｗ 復習でリベンジしてこい！':(S.taunt>=3?'オレの圧勝〜ｗｗ 明日もボコボコにしてやるぜ！悔しかったら復習してこい！':'今日はオレの勝ちだな！復習してリベンジしてこい！');
@@ -1064,6 +1081,7 @@ function renderResult(){
   $('#view').innerHTML=`<section class="panel"><p class="muted">${esc(Q.title)}</p>
    <div class="row" style="align-items:baseline"><span class="score num">${Q.ok}<span style="font-size:1.4rem"> / ${n}</span></span><span class="combo">+${Q.xp} XP</span><span class="combo" style="color:var(--gold)">+${(Q.coins||0)+(Q.mode==='daily'&&extra?5:0)+(bonus?10:0)} コイン</span></div>
    <h2>${msg}</h2>${extra?`<p>${extra}</p>`:''}
+   ${Q.mr?Kentei.mockHTML(Q.mr):''}
    ${rc?`<div class="rival ${Q.ok>rv?'lose':''}">${rivalSVG(Q.ok>rv?'sad':'smug')}<div class="bubble"><b>${RIVAL}</b>　きみ ${Q.ok} - ${rv} ${RIVAL}。${esc(rc)}</div></div>`:''}
    ${nb.length?`<div class="note pop"><b>新しいバッジ！</b> ${nb.map(esc).join('、')}</div>`:''}
    ${Q.wrongs.length?`<h3>まちがえた問題</h3><div class="wl">${Q.wrongs.map(q=>`<div class="wi"><span class="chip ${q.subj}">${SUBJ[q.subj].name}</span><div class="q">${rich(q.q)}<div class="small">答え：<b>${esc(q.ans)}</b></div></div><span></span></div>`).join('')}</div>`:''}
@@ -1085,6 +1103,13 @@ document.addEventListener('click',e=>{
     const qs=aiPartQs(x,v,today()+'#x'+x.id+'.','aix:'+today()+':'+x.id+'.');markAiUsed(String(x.id),true);
     startQuiz(qs,`${SUBJ[v].name}「${String(x.title||'コーチの新作セット').slice(0,20)}」`,'aiextra');if(quiz)quiz.aix=String(x.id);}
   else if(a==='redo-part'){const P=S.daily.parts[+t.dataset.k];startQuiz(shuffle(P.qs.map(q=>Object.assign({},q))),`${SUBJ[P.subj].name}メニューをもう一回`,'practice');}
+  else if(a==='k-open'){S.kc=t.dataset.v;save();go('kentei');}
+  else if(a==='k-course'){S.kc=t.dataset.v;save();render();}
+  else if(a==='k-unit'){startQuiz(Kentei.unitQs(t.dataset.v),U[t.dataset.v].name+'の練習','practice');}
+  else if(a==='k-today'){const c=Kentei.cur();startQuiz(Kentei.todayQs(c.id),c.name+' きょうの10問','practice');}
+  else if(a==='k-mock'){const c=Kentei.cur();startQuiz(Kentei.mockQs(c.id),c.name+' ミニ模試','mock');if(quiz)quiz.mock=c.id;}
+  else if(a==='k-say'){if(quiz)Kentei.speak(quiz.qs[quiz.i]);}
+  else if(a==='k-script'){if(quiz)$('#kscript').innerHTML=Kentei.scriptHTML(quiz.qs[quiz.i]);}
   else if(a==='review'){const ws=Object.values(S.wrong).sort((x,y)=>x.last-y.last).slice(0,10);startQuiz(shuffle(ws.map(w=>Object.assign({},w.q,{review:true}))),'まちがえた問題の復習','review');}
   else if(a==='weak'){const weak=UNITS.map(u=>({u,a:unitAcc(u.id)})).filter(x=>x.a.n>=3&&x.a.r<.7).sort((p,q)=>p.a.r-q.a.r).slice(0,3);const qs=[];const seen=new Set();let g=0;while(qs.length<10&&g++<100){const o=makeQ(weak[g%weak.length].u.id);if(!seen.has(o.id)){seen.add(o.id);qs.push(o);}}startQuiz(qs,'苦手な単元の練習','practice');}
   else if(a==='retry-wrong'){const w=quiz.wrongs.map(q=>Object.assign({},q,{review:true}));startQuiz(w,'まちがえた問題をもう一度','review',undefined,true);}
@@ -1106,6 +1131,7 @@ document.addEventListener('keydown',e=>{
 });
 load();
 Tickets.init({get:()=>S,save,toast});
+Kentei.init({get:()=>S,save,C,I,R,pick,shuffle,esc,unitAcc,today,extraLine});
 Gear.init({get:()=>S,save,toast,pace:2,render:()=>{if(tab==='gacha'&&!quiz)render();},fanfare:()=>{sfx('SSR');confetti();}});
 if(Gear.migrate(S))save();
 loginBonus();
