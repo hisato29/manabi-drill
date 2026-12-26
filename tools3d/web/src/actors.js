@@ -49,14 +49,24 @@ const HP = {
   down: P({hips: [34, 0, 0], chest: [34, 0, 0], head: [30, 0, 0], armR: [-60, 0, -10], foreR: [-30, 0, 0], handR: [40, 0, 0], armL: [-50, 0, 14], foreL: [-40, 0, 0], thighL: [-118, 0, 6], shinL: [104, 0, 0], thighR: [-36, 0, -4], shinR: [124, 0, 0], footR: [30, 0, 0], _y: -.46}),
   win: P({hips: [0, 0, 0], chest: [-10, 6, 0], head: [-14, 0, 0], armR: [-172, 0, -14], foreR: [-8, 0, 0], handR: [62, 0, 0], armL: [-6, 0, 30], foreL: [-70, 0, -40], thighL: [-6, 0, 6], thighR: [4, 0, -6]}),
 };
-const HIDEHAIR = new Set(['hood', 'helmet', 'knight', 'horned', 'samurai', 'witch']);
+const BANDHAIR = new Set(['band', 'tiara', 'goggles', 'crown']);   // 頭のまわりに輪がくるそうび
+const HIDEHAIR = new Set(['hood', 'bandana', 'helmet', 'knight', 'horned', 'samurai', 'witch']);
 const ACC = {amulet: ['chest', [0, 1.3, .155], .34], pendant: ['chest', [0, 1.3, .155], .34], fang: ['chest', [0, 1.3, .155], .36], watch: ['hips', [.12, .93, .13], .34], badge: ['chest', [.085, 1.35, .15], .3], medal: ['chest', [.085, 1.31, .155], .34], ring: ['handL', [.235, .79, .03], .1], orb: ['float', [.46, 1.72, -.16], .62]};
+// 輪の高さで髪をしめて、ハチガネや王冠が髪にうまらないようにする
+function tieHair(g) {
+  const p = g.geometry.attributes.position, S = THREE.MathUtils.smoothstep;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = S(y, 1.635, 1.69)*(1-S(y, 1.75, 1.81)), r = Math.hypot(x/.126, (z+.01)/.139); if (r < .85 || !k) continue;
+    const q = 1+k*((.85+.125*(1-Math.exp((.85-r)/.15)))/r-1); p.setX(i, x*q); p.setZ(i, (z+.01)*q-.01);
+  }
+}
 export async function makeHero(eq) {   // eq = {w:{id,e,type}, s, h, b, a}
   const ks = 'wshba'.split('').filter(k => eq[k]), [H, ...gs] = await Promise.all([load('hero'), ...ks.map(k => load(eq[k].id.slice(0, 3)))]);
   const be = eq.b ? ELEM[eq.b.e] : ELEM.i, mat = makeMat({rim: '#7f9cff', rimK: .5}), cm = makeMat({rim: '#7f9cff', rimK: .4, cape: true}); cm.u = Object.assign(cm.u, {uFlash: mat.u.uFlash, uDis: mat.u.uDis, uTint: mat.u.uTint, uTintK: mat.u.uTintK, uRim: mat.u.uRim}); 
   const m = new Model(H, be, mat), a = new Actor(m); a.hip = 'hips'; a.poses = HP; a.mat = mat; a.cape = cm; a.eq = eq; m.group.rotation.order = 'YXZ';
   const put = (n, bone) => { const g = m.meshes[n]; if (!g) return; g.position.copy(m.rest[bone]).negate(); g.frustumCulled = false; m.bones[bone].add(g); };
-  put('head', 'head'); put(eq.h && HIDEHAIR.has(eq.h.type) ? 'lowhair' : 'hair', 'head');
+  const hat = eq.h && eq.h.type; if (hat !== 'knight') put('head', 'head');   // 顔をすっかりおおう かぶと では顔を出さない
+  put(HIDEHAIR.has(hat) ? 'lowhair' : 'hair', 'head'); if (BANDHAIR.has(hat) && m.meshes.hair) tieHair(m.meshes.hair);
   for (const n in m.meshes) { if (n.startsWith('c_') && !eq.b) put(n, n.slice(2)); if (n.startsWith('f_')) put(n, n.slice(2)); }
   ks.forEach((k, i) => { const g = eq[k], G = gs[i], pal = ELEM[g.e];
     for (const e of G.meshes) {

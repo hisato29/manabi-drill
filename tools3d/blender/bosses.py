@@ -259,11 +259,37 @@ def b9():  # ヘルドラゴン：体じゅうに溶岩が走る巨竜
     sk = segs(b, {'body': [((0, .3, 1.4), (0, 1.1, 1.42), 1.5)], 'chest': [((0, -.05, 1.45), (0, -.5, 1.5), 1.5)], 'head': [((0, -1.3, 3.1), (0, -2.2, 3.1))], 'jaw': [((9, 9, 9), (9, 9, 9))], 'tail4': [(tl[3], tl[4])], 'hand*': [(F(1)[2], (F(1)[3][0], F(1)[3][1]-.25, .06))], 'foot*': [(Bk(1)[2], Bk(1)[3]), (Bk(1)[3], (Bk(1)[3][0], Bk(1)[3][1]-.25, .06))], 'wing*': [((.3, .05, 1.85), (.4, .08, 1.95), .5)], 'wing2*': [((9, 9, 9), (9, 9, 9))]})
     return dict(pal=pal('#ff7a1a', '#ffd08a', '#7a2400', '#ff9a2a'), bones=b, h=3.5, skin=[(organic(p, .036, 4, 34000, scaly(7.5, .03, '#ff7a18', 1.7, .045)), sk)], hard=hd, memb=('#b83a16', '#4a1418'))
 
+DEMONR = [(1.488, .02, -.085, -.03), (1.5, .042, -.099, .0), (1.52, .064, -.104, .03), (1.55, .083, -.106, .065), (1.585, .095, -.105, .092), (1.62, .101, -.103, .108), (1.66, .105, -.106, .118),
+         (1.70, .106, -.106, .12), (1.74, .1, -.098, .114), (1.775, .082, -.078, .095), (1.8, .052, -.046, .062), (1.812, .01, -.0, .02)]
+
+def demon_head():
+    """魔王の顔（主人公とは別の顔）"""
+    h = loft([(z, w, (b-f)/2, (b+f)/2) for z, w, f, b in DEMONR], 'skin', 32, 2.15, sub=1, ang=80)
+    T(h, s=1); dg = BVHTree.FromPolygons([v.co for v in h.data.vertices], [p.vertices for p in h.data.polygons])
+    def y(x, z):
+        r = dg.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0))); return r[0].y if r[0] else -.08
+    def decal(pts, m, off=.0015):
+        cx = sum(p[0] for p in pts)/len(pts); cz = sum(p[1] for p in pts)/len(pts); n = len(pts)
+        V = [(cx, y(cx, cz)-off, cz)]+[(cx+(a-cx)*q, y(cx+(a-cx)*q, cz+(b-cz)*q)-off, cz+(b-cz)*q) for q in (.5, 1) for a, b in pts]
+        F = [(0, 1+i, 1+(i+1) % n) for i in range(n)]+[(1+i, 1+n+i, 1+n+(i+1) % n, 1+(i+1) % n) for i in range(n)]
+        o = mk(V, F, m, ang=180)
+        if sum(p.normal.y for p in o.data.polygons) > 0: o.data.flip_normals()
+        return o
+    o = [h]; ell = lambda cx, cz, a, b, n=14: [(cx+a*math.cos(2*pi*i/n), cz+b*math.sin(2*pi*i/n)) for i in range(n)]
+    for s in (1, -1):
+        X = lambda P: [(x*s, z) for x, z in P]; Q = lambda P: [tuple(a) for a in smoothpts(P, 4)]
+        eye = Q([(.02, 1.634), (.032, 1.648), (.05, 1.6515), (.066, 1.644), (.063, 1.633), (.044, 1.626), (.028, 1.6275)])
+        o += [decal(X(eye), 'face', .001), decal(X(ell(.0435, 1.6385, .0108, .0128)), 'eye', .0022), decal(X(ell(.0435, 1.638, .0052, .007)), 'ink', .003), decal(X(ell(.0475, 1.6435, .003, .0032, 8)), 'face', .004)]
+        o += [decal(X([(.0185, 1.6345), (.031, 1.650), (.05, 1.6545), (.067, 1.6465), (.073, 1.6435), (.069, 1.653), (.052, 1.661), (.03, 1.656)]), 'ink', .0035)]
+        o += [decal(X([(.017, 1.666), (.05, 1.6815), (.075, 1.673), (.05, 1.6745), (.019, 1.6595)]), 'hair', .003), decal(X([(.03, 1.6255), (.045, 1.6235), (.061, 1.6295), (.045, 1.6215)]), 'ink', .002)]
+        o += [T(ball(.02, 'skin', (.45, .8, 1.35), 12), (.106*s, .008, 1.632), (0, 0, 14*s))]
+    o += [tube([(0, -.1, 1.648), (0, -.109, 1.618), (0, -.121, 1.599), (0, -.1, 1.59)], [.004, .0075, .0095, .005], 'skin', 8, curve=4, ang=80), decal([(-.021, 1.5585), (-.008, 1.5605), (0, 1.5595), (.008, 1.5605), (.024, 1.5605), (.009, 1.556), (-.009, 1.5555)], 'lip', .0015)]
+    return o
 def b10():  # 魔王ゼノヴァ
     r = B.plate('black', 'gold', 'elemd', 1.4, 3, wing='elemd', sk='dcloth'); r['hips'] += [B.skirt('dcloth', .86, 2.0, 24, fold=.07), B.hem('elem', .86, 2.0, .01, open_=24), B.shell_strip('elemd', 'gold', .6)]; y = B.front(1.31, 0, 1.11)
     r['chest'] += [T(gem(.055, s=(.8, 1, 1.3)), (0, y-.03, 1.3)), T(prism(star(4, .11, .04), .014, 'gold', .003), (0, y-.01, 1.3)), T(loft([(1.4, .16, .12, .02), (1.5, .17, .14, .05), (1.66, .24, .18, .09)], 'dcloth', 30, 2.1, 62, 298, solid=.012)), tube([(.24*math.sin(t), .09-.18*math.cos(t), 1.66) for t in np.linspace(math.radians(62), math.radians(298), 30)], .01, 'gold', 6)]
     d = B.build(**r, cape_=B.cape('edcloth', 1.36, .25, 2.2, torn=.14)); HE.SUIT = '#14101f'; HE.SKIN = '#cbbfe0'; sk = HE.body(); add(d, A_gaunt('black', 'gold'), H_boots())
-    hd = HE.head()
+    hd = demon_head()
     for o in flat(hd):
         for i, m in enumerate(o.data.materials):
             q = {'skin': 'pale', 'eye': 'glow', 'face': 'ink', 'hair': 'ink'}.get(m.name)

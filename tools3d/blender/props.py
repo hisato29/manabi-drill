@@ -14,7 +14,8 @@ def hero():
     import bodies as B
     for k, v in lr({}).items(): pass
     obs = put({**r, 'S_body': [b]}); arm = rig('rig', H.J); sk = bpy.data.objects['S_body']
-    ao(obs, .1, .6, .35); skin(sk, arm, H.SEG); return [arm]+obs
+    hd = [o for o in obs if o.name == 'head']; ao(hd, .1, .6, .35); ao([o for o in obs if o not in hd], .1, .6, .35)   # 髪のかげが顔にすじになって出ないよう、頭だけ別に
+    skin(sk, arm, H.SEG); return [arm]+obs
 def stone(q, col='#7a7488', f=5, a=.02, div=2):
     if div: d = q.modifiers.new('u', 'SUBSURF'); d.subdivision_type = 'SIMPLE'; d.levels = div; bake(q)
     me = q.data; me.materials.clear(); me.materials.append(mat('vcol')); no = [v.normal.copy() for v in me.vertices]; c = np.ones((len(me.vertices), 4), 'f'); base = np.array(rgb(col))
