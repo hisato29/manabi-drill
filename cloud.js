@@ -109,8 +109,15 @@ function bar(text, label, fn){
 /* ---------- 同期の本体 ---------- */
 let fb=null, user=null, lastSaved=0, reloading=false;
 const timers={}, unsub=[];
+const synced={};   // この画面を開いてから、クラウドの記録を1度でも確かめられたキー。確かめるまでは送らない
 function km(key){ return meta.keys[key] || (meta.keys[key]={rev:0,h:''}); }
 function hash(s){ let h=5381; for(let i=0;i<(s||'').length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return (s==null?'n':'')+h.toString(36)+':'+(s||'').length; }
+// 学習した日が1日でもある記録か（空の記録で、中身のあるクラウドの記録を上書きしないため）
+function hasStudy(json){ try { return Object.values(JSON.parse(json).days||{}).some(d=>d&&d.n>0); } catch(e){ return false; } }
+function wouldErase(json, doc){ return !!doc && !hasStudy(json) && hasStudy(doc.json); }
+// この端末で一度も同期できていないキー（初めてのブラウザ、または前回の初回読みこみに失敗したとき）
+function isFresh(key){ return !km(key).rev; }
+function keepLocal(key, json){ if (json!=null && hasStudy(json)) rawSet.call(localStorage, key+'.before-cloud', json); }
 function dirty(key){ const m=km(key); return hash(rawGet.call(localStorage,key)) !== m.h; }
 
 // アプリが保存したら、印をつけてクラウドへ送る（2秒まとめて）
@@ -133,12 +140,14 @@ function useCloud(key, doc){
 }
 async function push(key){
   if(!user||reloading) return;
+  if(!synced[key]) { syncAll(); return; }   // まだクラウドを確かめられていない → 先に確かめる
   const json=rawGet.call(localStorage,key); if(json==null) return;
   const m=km(key);
   setBtn('busy','保存中…');
   try{
     const r = await fb.save(user.uid, key, json, m.rev);
     if (r.conflict) { // ほかの端末が先に保存していた
+      if (wouldErase(json, r.doc)) { useCloud(key, r.doc); return; }
       if ((r.doc.at||0) > (m.at||0)) { setBtn('ok','同期ずみ'); bar('別の端末の記録のほうが新しいので、そちらを読みこみます。'); setTimeout(()=>useCloud(key,r.doc),1500); return; }
       m.rev=r.doc.rev; writeMeta(meta); return push(key);
     }
@@ -146,15 +155,14 @@ async function push(key){
     lastSaved=Date.now(); setBtn('ok','保存ずみ');
   }catch(e){ console.warn('[cloud] save failed', e); setBtn('err','オフライン'); }
 }
-async function syncKey(key, firstLink){
+async function syncKey(key){
   const doc = await fb.load(user.uid, key);
   const m = km(key), local = rawGet.call(localStorage, key);
-  if (!doc) { if (local!=null) await push(key); return; }
-  if (firstLink) {
-    // この端末で初めてログイン：クラウドの記録を使う（端末の記録は念のため残す）
-    if (local!=null && local!==doc.json) rawSet.call(localStorage, key+'.before-cloud', local);
-    if (local!==doc.json) return useCloud(key, doc);
-    m.rev=doc.rev; m.h=hash(doc.json); writeMeta(meta); return;
+  if (!doc) { synced[key]=true; if (local!=null) await push(key); return; }
+  if (isFresh(key) || (local!=null && wouldErase(local, doc))) {
+    // この端末で初めての同期、または端末の記録が空：クラウドの記録を使う（端末に学習の記録があれば念のため残す）
+    if (local!==doc.json) { keepLocal(key, local); return useCloud(key, doc); }
+    m.rev=doc.rev; m.h=hash(doc.json); writeMeta(meta); synced[key]=true; return;
   }
   const d = dirty(key);
   if (d && !m.at) m.at = Date.now();
@@ -162,7 +170,47 @@ async function syncKey(key, firstLink){
     if (!d || (doc.at||0) > (m.at||0)) return useCloud(key, doc);
     m.rev = doc.rev;  // この端末の方が新しい → 上書き
   }
+  synced[key]=true;
   if (d) await push(key);
+}
+/* ---------- 消えた記録をもどす（users/{uid}/plans/restore） ----------
+   コーチが {id, apps:{キー: 前の記録のJSON}} を置いておくと、いまの記録に前の記録を1回だけ足す。
+   足したしるし（restored）は記録そのものに入るので、2回足されることはない。小4の記録の形だけに対応 */
+const RESTORE_KEYS = ['mainichi-drill-g4'];
+export function mergeState(o, n, id){
+  const add=(a,b)=>{ const r={...(a||{})}; for(const k in (b||{})) r[k]=(r[k]||0)+b[k]; return r; };
+  const m={...o, ...n}, N=k=>(o[k]||0)+(n[k]||0);
+  for (const k of ['xp','totalOk','cleared','coins','pulls','pity']) m[k]=N(k);
+  m.best=Math.max(o.best||0, n.best||0);
+  m.days={...o.days}; for (const [d,x] of Object.entries(n.days||{})) { const y=m.days[d]; m.days[d] = y ? {...y, ...x, n:y.n+x.n, ok:y.ok+x.ok, xp:(y.xp||0)+(x.xp||0), sec:(y.sec||0)+(x.sec||0), min:(y.min||0)+(x.min||0), sk:add(y.sk,x.sk)} : x; }
+  m.qlog={...o.qlog}; for (const [d,x] of Object.entries(n.qlog||{})) m.qlog[d]=[...(m.qlog[d]||[]), ...x];
+  Object.keys(m.qlog).sort().slice(0,-14).forEach(k=>delete m.qlog[k]);
+  m.skills={...o.skills}; for (const [k,b] of Object.entries(n.skills||{})) { const a=m.skills[k]||{n:0,ok:0,rec:[]}; m.skills[k]={...a, ...b, n:a.n+b.n, ok:a.ok+b.ok, rec:[...a.rec,...b.rec].slice(-20)}; }
+  m.mistakes=[...(o.mistakes||[]), ...(n.mistakes||[])].slice(-60);
+  m.tickets=[...(o.tickets||[]), ...(n.tickets||[])];
+  m.gear=add(o.gear,n.gear); m.owned=add(o.owned,n.owned);
+  m.mastered={...o.mastered, ...n.mastered};
+  m.equip={...n.equip, ...o.equip};
+  m.boss={...o.boss, ...n.boss, beat:add((o.boss||{}).beat,(n.boss||{}).beat)};
+  for (const k of ['ticketCfg','extraLim','name']) if (o[k]!=null && o[k]!=='') m[k]=o[k];
+  if (n.curUnit==='m_big') m.curUnit=o.curUnit;   // 記録が消えたあとに変わっていた単元を、前の設定にもどす
+  m.updatedAt=Date.now(); m.restored=id;
+  return m;
+}
+async function applyRestore(key){
+  if (!RESTORE_KEYS.includes(key) || !synced[key]) return;
+  try{
+    const r = await fb.loadRestore(user.uid), old = r && r.id && r.apps && r.apps[key];
+    if (typeof old!=='string') return;
+    const local = rawGet.call(localStorage, key); if (local==null) return;
+    const now = JSON.parse(local); if (now.restored===r.id) return;
+    const json = JSON.stringify(mergeState(JSON.parse(old), now, r.id)), m = km(key);
+    if (rawGet.call(localStorage, key)!==local || reloading) return;
+    const res = await fb.save(user.uid, key, json, m.rev);
+    if (res.conflict) return;                                    // ほかの端末が先に保存した → 次に開いたときにやり直す
+    rawSet.call(localStorage, key+'.before-restore', local);
+    useCloud(key, {json, rev:res.rev, at:Date.now()});
+  }catch(e){ console.warn('[cloud] restore failed', e); }
 }
 function watch(key){
   unsub.push(fb.watch(user.uid, key, doc=>{
@@ -216,17 +264,37 @@ async function onUser(u){
   const to=ROUTES[id];
   if (to && here()!==to) { reloading=true; location.replace(to); return; }
   try { rawSet.call(localStorage, 'cloud-last-user', id); } catch(e){}
-  unlock();
+  if (meta.uid !== u.uid) { meta={uid:u.uid, keys:{}}; writeMeta(meta); }
+  KEYS.forEach(k=>delete synced[k]);
+  await syncAll();
+}
+let syncing=false;
+async function syncAll(){
+  if (!user || syncing || reloading) return;
+  syncing=true;
+  // 初めての端末では、クラウドの記録を読みこむまで画面を出さない（空の記録で始めてしまわないように）
+  const fresh = KEYS.some(isFresh);
+  if (!fresh) unlock();
   setBtn('busy','同期中…');
-  const firstLink = meta.uid !== u.uid;
-  if (firstLink) { meta={uid:u.uid, keys:{}}; writeMeta(meta); }
   try{
-    for (const k of KEYS) { await syncKey(k, firstLink); if (reloading) return; }
+    for (const k of KEYS) { await syncKey(k); if (reloading) return; await applyRestore(k); if (reloading) return; }
+    waitScreen(false); unlock();
+    unsub.splice(0).forEach(f=>f&&f());
     KEYS.forEach(watch);
     lastSaved=Date.now(); setBtn('ok','同期ずみ');
     loadPlan();
-  }catch(e){ console.warn('[cloud] sync failed', e); setBtn('err','オフライン'); }
+  }catch(e){ console.warn('[cloud] sync failed', e); setBtn('err','オフライン'); if (fresh) waitScreen(true); }
+  finally{ syncing=false; }
 }
+// 初めての端末で記録を読みこめなかったときの案内
+function waitScreen(on){
+  document.getElementById('cl-wait')?.remove();
+  if (!on) return;
+  const w=el('<div id="cl-wait" role="alert" style="visibility:visible;position:fixed;inset:0;z-index:70;background:#f8faf6;color:#1d3557;display:grid;place-content:center;justify-items:center;gap:16px;padding:16px;text-align:center;font:700 18px/1.7 sans-serif"><span>きみの記録を読みこめなかったよ。<br>インターネットにつないで、もう一度ためしてね。</span><button type="button" style="font:inherit;padding:10px 20px;border-radius:10px;border:none;background:#2668a8;color:#fff">もう一度</button></div>');
+  w.querySelector('button').onclick=()=>location.reload();
+  document.body.appendChild(w);
+}
+const allSynced = () => KEYS.every(k=>synced[k]);
 
 async function start(){
   ui();
@@ -238,10 +306,11 @@ async function start(){
     fb={
       signIn:(e,p)=>A.signInWithEmailAndPassword(auth,e,p),
       signOut:()=>A.signOut(auth),
+      loadRestore:async uid=>{ const s=await F.getDoc(F.doc(db,'users',uid,'plans','restore')); return s.exists()?s.data():null; },
       load:async(uid,key)=>{ const s=await F.getDoc(ref(uid,key)); return s.exists()?s.data():null; },
       save:(uid,key,json,baseRev)=>F.runTransaction(db, async tx=>{
         const s=await tx.get(ref(uid,key)); const cur=s.exists()?s.data():null;
-        if (cur && cur.rev!==baseRev) return {conflict:true, doc:cur};
+        if (cur && (cur.rev!==baseRev || wouldErase(json, cur))) return {conflict:true, doc:cur};
         const rev=(cur?cur.rev:0)+1;
         tx.set(ref(uid,key), {json, rev, at:Date.now(), device:navigator.userAgent.slice(0,120), savedAt:F.serverTimestamp()});
         return {rev};
@@ -257,15 +326,15 @@ async function start(){
     };
     A.onAuthStateChanged(auth, onUser);
     // ネットがもどったら未送信分を送る
-    addEventListener('online', ()=>{ if(user) KEYS.forEach(k=>{ if(dirty(k)) push(k); }); });
-    document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') loadPlan(); });
+    addEventListener('online', ()=>{ if(user && !allSynced()) { syncAll(); return; } if(user) KEYS.forEach(k=>{ if(dirty(k)) push(k); }); });
+    document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState!=='visible') return; if(user && !allSynced()) syncAll(); else loadPlan(); });
     setInterval(()=>{ if(localDay()!==planDay) loadPlan(); }, 60000);   // 夜をまたいで開きっぱなしのとき
     document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden' && user) Object.keys(timers).forEach(k=>{ clearTimeout(timers[k]); if(dirty(k)) push(k); }); });
   } catch(e) {
     console.warn('[cloud] init failed', e); setBtn('err','オフライン');
     // ネットにつながらないとき：この端末で前にログインしていれば、端末の記録でそのまま使える
     let last=null; try { last=rawGet.call(localStorage,'cloud-last-user'); } catch(_){}
-    if (last) { unlock(); return; }
+    if (last && meta.uid && !KEYS.some(isFresh)) { unlock(); return; }
     unlock(); document.body.innerHTML='<main style="padding:40px 16px;text-align:center;font:700 18px/1.7 sans-serif">インターネットにつないでから、もう一度ひらいてね。</main>';
   }
 }
