@@ -8,6 +8,7 @@
 <script type="module" src="cloud.js" data-keys="chu1-manabi-v1"></script>
 <script src="tickets.js"></script>
 <script src="gear.js"></script>
+<script src="think.js"></script>
 <script src="c1-scisoc.js"></script>
 <script src="c1-kyozai.js"></script>
 <script src="c1-pace.js"></script>
@@ -518,7 +519,7 @@ const gJpn={
 read:fromBank(kRead,(b)=>C(`【${b[0]}】の読みは？`,b[1],b.slice(2),`${b[0]}（${b[1]}）`)),
 write:fromBank(kWrite,(b)=>C(`${b[0]}\n【 】にあてはまる漢字は？`,b[1],b[2],b[3])),
 bunsetsu:fromBank(bunsetsu,(b)=>{const n=b[2];return C(`「${b[0]}」はいくつの文節に分けられる？`,n+'つ',[n-1,n+1,n+2].map(x=>x+'つ'),`${b[1]}\n「ネ」を入れて自然に区切れるところが文節の切れ目。「〜て／いる」「〜て／しまう」は2文節になります。`);}),
-hinshi:fromBank(hinshi,(b)=>C(`${b[0]}\n【 】の言葉の品詞は？`,b[1],others(hinshiAll,b[1],3),b[2])),
+hinshi:fromBank(hinshi,(b)=>C(`${b[0]}\n線を引いた言葉の品詞は？`,b[1],others(hinshiAll,b[1],3),b[2])),
 kanyo:fromBank(kanyo,(b,i,bank)=>C(`「${b[0]}」の意味は？`,b[1],others(bank.map(x=>x[1]),b[1],3),`${b[0]}：${b[1]}`)),
 taigi:fromBank(taigi,(b,i,bank)=>{const rev=Math.random()<.5,[x,y]=rev?[b[1],b[0]]:b;return C(`「${x}」の対義語（反対の意味の言葉）は？`,y,others(bank.map(p=>rev?p[0]:p[1]),y,3),`${x} ⇔ ${y}`);}),
 kana:fromBank(kana,(b,i,bank)=>{const pool=bank.map(x=>x[1]).filter(x=>x!==b[1]);const ch=b[2].concat([pick(pool)]);return C(`歴史的仮名遣い「${b[0]}」を現代仮名遣いに直すと？`,b[1],ch,`${kanaRule[b[0]]}\n${b[0]} → ${b[1]}`);}),
@@ -855,7 +856,7 @@ function vHome(){
   ${Kentei.homePanel()}
   <div class="grid2">
     <section class="panel"><h3>まちがえた問題</h3>
-      <p>${wn?`<b class="num" style="font-size:1.6rem">${wn}</b> 問がのこっています。2回つづけて正解すると「克服」！`:'いまは0問。この調子！'}</p>
+      <p>${wn?`<b class="num" style="font-size:1.6rem">${wn}</b> 問がのこっています。ちがう日に2回正解すると「克服」！`:'いまは0問。この調子！'}</p>
       <p class="small muted">これまでに克服：${S.overcome}問</p>
       ${wn?'<div><button class="btn sm" data-act="review">復習する</button></div>':''}</section>
     <section class="panel"><h3>苦手な単元</h3>
@@ -880,7 +881,7 @@ function vReview(){
   if(!ws.length)return `<section class="panel"><h2>まちがえた問題</h2><p>いまは0問です。これまでに ${S.overcome}問 克服しました。</p></section>`;
   return `<section class="panel"><div class="row" style="justify-content:space-between"><h2>まちがえた問題（${ws.length}問）</h2><button class="btn" data-act="review">復習スタート（最大10問）</button></div>
   ${extraLine()?`<p class="small" style="font-weight:700">${extraLine()}</p>`:''}
-  <p class="small muted">同じ問題に2回つづけて正解すると、リストから消えて「克服」になります。●が正解の回数です。</p>
+  <p class="small muted">同じ問題に、ちがう日に2回正解すると、リストから消えて「克服」になります。●が正解の回数です。</p>
   <div class="wl">${ws.map(w=>`<div class="wi"><span class="chip ${w.q.subj}">${SUBJ[w.q.subj].name}</span><div class="q"><div class="small muted">${esc(U[w.q.unit]?U[w.q.unit].name:'')}</div>${rich(w.q.q)}</div><span class="dots"><i class="${w.ok>=1?'on':''}"></i><i class="${w.ok>=2?'on':''}"></i></span></div>`).join('')}</div></section>`;}
 
 function vGacha(){
@@ -967,6 +968,7 @@ function reportText(){
     L.push(`・解いた問題：${x.n}問（正解 ${x.ok}問・${Math.round(x.ok/x.n*100)}%）`);
     if(D&&D.parts)L.push('・きょうのメニュー：'+D.parts.map(p=>`${SUBJ[p.subj].name} ${p.done?`完了 ${p.score}/${p.qs.length}`:p.pos?`とちゅう ${p.pos}/${p.qs.length}`:'未着手'}`).join('、')+(D.done?'（全部完了）':''));
     if(SK.some(s=>per[s][1]))L.push('・教科別：'+SK.filter(s=>per[s][1]).map(s=>`${SUBJ[s].name} ${per[s][0]}/${per[s][1]}`).join('、'));
+    {const k=Think.reportLine(x);if(k)L.push('・'+k);}
     {const k=Kentei.reportLine();if(k)L.push('・検定コース：'+k);}
     if(bad.length)L.push('・まちがえた単元：'+bad.join('、'));
   }
@@ -1003,25 +1005,42 @@ function startQuiz(qs,title,mode,part,free){if(!qs.length){toast('問題があ�
   const counted=mode!=='daily'&&!free;
   if(counted&&extraLeft()<=0){showExtraDone();return;}
   if(counted)useExtra(1);
-  notifyStart(title);quiz={qs,title,mode,i:0,ok:0,combo:0,xp:0,answered:false,wrongs:[],last:null,t:Date.now(),part,counted};
-  if(part!=null){const P=S.daily.parts[part];quiz.i=Math.min(P.pos,qs.length);quiz.ok=P.ok;quiz.rv=P.pos-P.ok;}render();window.scrollTo(0,0);}
+  notifyStart(title);quiz={qs,title,mode,i:0,ok:0,combo:0,xp:0,answered:false,wrongs:[],last:null,t:Date.now(),part,counted,free:!!free};
+  if(part!=null){const P=S.daily.parts[part];quiz.i=Math.min(P.pos,qs.length);quiz.ok=P.ok;quiz.rv=P.pos-P.ok;quiz.miss_i=(P.miss||[]).slice();}render();window.scrollTo(0,0);}
+/* とき直し：メニューや練習の最後に、まちがえた問題をもう一度だけ解く（ミニ模試と「もう一度」では出さない）。
+   きょうのメニューは S.daily.parts[k].miss に「とき直しがまだの問題」の番号を残すので、やめても続きからになる。 */
+function curQ(){return quiz.fx?quiz.fx.list[quiz.fx.i]:quiz.qs[quiz.i];}
+function canRedo(Q){return Q.mode!=='mock'&&!Q.free;}
 function renderQuiz(){
   const Q=quiz;
-  if(Q.i>=Q.qs.length){renderResult();return;}
-  const q=Q.qs[Q.i],u=U[q.unit];Kentei.stop();
+  if(Q.i>=Q.qs.length){
+    if(!Q.fx&&canRedo(Q)&&(Q.miss_i||[]).length)Q.fx={i:0,list:Q.miss_i.slice(0,Think.REDO_MAX).map(k=>Q.qs[k]).filter(Boolean).map(q=>Object.assign({},q,q.choices?{choices:shuffle(q.choices)}:{}))};
+    if(!Q.fx||Q.fx.i>=Q.fx.list.length){Q.fx=null;Q.miss_i=[];renderResult();return;}}
+  const q=curQ(),fx=Q.fx,u=U[q.unit];Kentei.stop();
   $('#view').innerHTML=`<section class="panel quiz ${Q.combo>=5?'fever':''}">
    <div class="row" id="vs" style="justify-content:center">${vsHTML()}</div>
-   <div class="qhead"><div class="row"><span class="chip ${q.subj}">${SUBJ[q.subj].name}</span><span class="small muted">${esc(u?u.name:'')}</span>${q.review?'<span class="chip ng">復習</span>':''}</div>
-     <div class="row small"><span class="combo" id="combo">${Q.combo>=2?Q.combo+'コンボ！':''}</span><span class="num muted">${Q.i+1} / ${Q.qs.length}</span><button class="btn sm ghost" data-act="quit">やめる</button></div></div>
-   <div class="prog"><i style="width:${Q.i/Q.qs.length*100}%"></i></div>
+   <div class="qhead"><div class="row"><span class="chip ${q.subj}">${SUBJ[q.subj].name}</span><span class="small muted">${esc(u?u.name:'')}</span>${fx?'<span class="chip ok">とき直し</span>':q.review?'<span class="chip ng">復習</span>':''}</div>
+     <div class="row small"><span class="combo" id="combo">${Q.combo>=2?Q.combo+'コンボ！':''}</span><span class="num muted">${fx?fx.i+1:Q.i+1} / ${fx?fx.list.length:Q.qs.length}</span><button class="btn sm ghost" data-act="quit">やめる</button></div></div>
+   <div class="prog"><i style="width:${fx?fx.i/fx.list.length*100:Q.i/Q.qs.length*100}%"></i></div>
+   ${fx&&fx.i===0?'<p class="small" style="margin:0"><b>とき直しタイム！</b> さっきまちがえた問題を、もう一度だけ解こう。点数は変わらないよ。</p>':''}
    <div class="qtext">${rich(q.q)}</div>
    ${Kentei.quizExtra(q)}
    ${q.kind==='choice'?`<div class="choices">${q.choices.map((c,k)=>`<button class="choice" data-choice="${k}"><span class="kbd">${k+1}</span><span>${esc(c)}</span></button>`).join('')}</div>`
      :`<form class="ansrow" id="ansform" autocomplete="off"><input id="ans" type="text" inputmode="text" aria-label="答え" placeholder="${esc(q.hint||'答えを入力')}"><button class="btn" type="submit">こたえる</button></form><p class="hint">${q.check==='num'||q.check==='lin'?'マイナスは「-」でOK。全角でも大丈夫。':''}</p>`}
+   <div><button class="btn sm ghost" id="giveup" data-act="giveup">わからない（解説を見る）</button></div>
    <div id="fb"></div></section>`;
-  Q.answered=false;if(q.say)Kentei.speak(q);
-  if(q.kind==='input'){const f=$('#ansform');f.onsubmit=e=>{e.preventDefault();let v=$('#ans').value;if(!v.trim()){toast('答えを入力してね');return;}if(q.check==='kana'){v=v.trim().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));if(!/^[ぁ-ゖー]+$/.test(v)){toast('ひらがなだけで答えてね');return;}}answer(v);};setTimeout(()=>{const a=$('#ans');if(a)a.focus();},30);}
+  Q.answered=false;Q.lockMs=0;Q.t=Date.now();
+  if(q.kind==='choice'){Q.lockMs=Think.readMs(q.q,q.choices,Q.slow>0);const box=$('.choices');
+    Think.lock(box.querySelectorAll('.choice'),Q.lockMs,box,Q.slow>0?'問題を最後まで読んで、考えてから選ぼう':'まず問題を読もう',()=>quiz===Q&&!Q.answered);}
+  if(q.say)Kentei.speak(q);
+  if(q.kind==='input'){const f=$('#ansform');f.onsubmit=e=>{e.preventDefault();let v=$('#ans').value;if(!v.trim()){toast('答えを入力してね');return;}if(q.check==='kana'){v=v.trim().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));if(!/^[ぁ-ゖー]+$/.test(v)){toast('ひらがなだけで答えてね');return;}}{const m=junk(q,v);if(m){toast(m);return;}}answer(v);};setTimeout(()=>{const a=$('#ans');if(a)a.focus();},30);}
 }
+// 答えの形になっていない入力（文字だけ・1文字だけ）は、×にせずに入れ直してもらう
+function junk(q,v){const s=norm(v);
+  if(q.check==='num')return /\d/.test(s)?'':'数で答えてね。わからないときは「わからない」を押そう';
+  if(q.check==='lin')return /[\dx]/.test(s)?'':'式か数で答えてね。わからないときは「わからない」を押そう';
+  if(s.length===1&&(q.accept||[q.ans]).every(a=>norm(a).length>1))return '1文字だけになっているよ。わからないときは「わからない」を押そう';
+  return '';}
 function isRight(q,v){
   if(q.kind==='choice')return v===q.ans;
   const s=norm(v);
@@ -1037,7 +1056,7 @@ function rivalSVG(mood){const face=mood==='sad'?'<path d="M38 66 Q50 58 62 66" s
 const TAUNT={
  1:['おしい！解説を読めば次はいけるはず','ドンマイ！ここで覚えればテストで取れるぞ','まちがえた問題は、伸びしろだ！'],
  2:['はい残念〜！この問題はオレがいただき','それ、引っかけだぜ？ｗ','まだまだだな！リベンジしてこい','おっと、ここはオレの得意分野だぜ'],
- 3:['え、それまちがえる？ｗｗｗ','はーい、ザンネ〜ン！この1問はオレのもの〜','今のがテストなら、赤ペンでバツだったぜ？ｗ','その答え、オレなら3秒で直せるけどな〜？','悔しい？悔しいよなぁ？だったら次で取り返してみろよ！','おいおい、本気出してくれよ〜ｗ 張り合いがないぜ']};
+ 3:['え、それまちがえる？ｗｗｗ','はーい、ザンネ〜ン！この1問はオレのもの〜','今のがテストなら、赤ペンでバツだったぜ？ｗ','その答え、オレなら解説を読んで直せるけどな〜？','悔しい？悔しいよなぁ？だったら次で取り返してみろよ！','おいおい、本気出してくれよ〜ｗ 張り合いがないぜ']};
 const TAUNT_S={math:['計算ミス、いただきました〜ｗ','符号ひとつで答えは別物だぜ？ｗ'],eng:['英語の先生が泣いてるぞ〜ｗ','つづりと形、もう一回見とけよ〜'],jpn:['国語は日本語だぞ？ｗ','言葉の使い分け、まだまだだな〜'],sci:['理科の用語、ちゃんと覚えとけよ〜ｗ','教科書の図、もう一回見とけよ〜'],soc:['社会は覚えたもん勝ちだぜ？ｗ','地図帳と年表、もう一回見とけよ〜'],e_s3:['s をつけ忘れたな？見てたぜｗ'],m_pow:['−3² と (−3)²、ちがうんだよなぁ〜ｗ']};
 function tauntFor(q,ctx){const L=S.taunt;if(!L)return null;
   if(ctx.again)return L>=3?'またそれ！？前もまちがえたやつだぜｗｗ この問題、まだオレのものだ！':L===2?'この問題、まだオレのものだ！':'前にもまちがえた問題だね。解説をじっくり読もう';
@@ -1049,54 +1068,69 @@ const RANKW=[[10,'FEVER!!'],[7,'AMAZING!'],[5,'EXCELLENT!'],[3,'GREAT!'],[1,'GOO
 function banner(t,cls){if(RM())return;const b=document.createElement('div');b.className='banner '+(cls||'');b.textContent=t;document.body.appendChild(b);setTimeout(()=>b.remove(),900);}
 function flash(c){if(RM())return;const f=document.createElement('div');f.className='flash';f.style.background=c;document.body.appendChild(f);setTimeout(()=>f.remove(),450);}
 function shakeScreen(){if(RM())return;const w=$('.wrap');w.classList.remove('shake-x');void w.offsetWidth;w.classList.add('shake-x');}
-function answer(v){
-  const Q=quiz;if(Q.answered)return;Q.answered=true;const q=Q.qs[Q.i];const ok=isRight(q,v);
-  rec(q.unit,ok);
-  {const ql=S.qlog||(S.qlog={}),d0=today();(ql[d0]||(ql[d0]=[])).push([q.unit,ok?1:0,String(v==null?'':v).slice(0,40),Math.round((Date.now()-Q.t)/1000),(Q.mode||'')+(q.review?':retry':''),q.aid||'']);Object.keys(ql).sort().slice(0,-14).forEach(k=>delete ql[k]);} // 1問ごとの記録（翌日の問題づくり用）
+function answer(v,giveup){
+  const Q=quiz;if(Q.answered)return;const q=curQ(),fx=Q.fx,ms=Date.now()-Q.t;
+  if(!giveup&&q.kind==='choice'&&ms<Q.lockMs-60)return; // まだ問題を読む時間
+  Q.answered=true;const ok=!giveup&&isRight(q,v);if(giveup)v='';
+  if(!fx)rec(q.unit,ok);
+  const day=S.days[today()]||(S.days[today()]={n:0,ok:0,daily:false}),jd=Think.judge(Q,{ok,giveup,kind:q.kind,ms,lockMs:Q.lockMs});
+  if(jd.fast)Think.count(day,0);if(giveup)Think.count(day,1);if(fx){Think.count(day,3);if(ok)Think.count(day,2);}
+  {const ql=S.qlog||(S.qlog={}),d0=today();(ql[d0]||(ql[d0]=[])).push([q.unit,ok?1:0,String(v==null?'':v).slice(0,40),Math.round((Date.now()-Q.t)/1000),(Q.mode||'')+(q.review?':retry':'')+(fx?':fix':'')+(giveup?':giveup':jd.fast?':fast':''),q.aid||'']);Object.keys(ql).sort().slice(0,-14).forEach(k=>delete ql[k]);} // 1問ごとの記録（翌日の問題づくり用）
   {const dt=Math.min(180,Math.round((Date.now()-Q.t)/1000));const dd=S.days[today()];const b4=dd.sec||0;dd.sec=b4+dt;if(b4<GOAL_MIN*60&&dd.sec>=GOAL_MIN*60){giveCoins(10,'目標時間達成');Q.goal=true;}}
   let gain=0,coin=0,lucky=false,rival=null,mood='smug';
   const lv0=level().l,wasWrong=!!S.wrong[q.id],prevCombo=Q.combo;
-  if(ok){Q.ok++;Q.combo++;const fever=Q.combo>=10;gain=(10+Math.min(10,(Q.combo-1)*2))*(fever?2:1);S.xp+=gain;Q.xp+=gain;
+  if(fx){ // とき直しは点数・コンボ・まちがいノートを変えない（ノートは別の日の復習で克服する）
+    if(ok){gain=5;S.xp+=gain;Q.xp+=gain;S.coinFrac=(S.coinFrac||0)+.5;coin=Math.floor(S.coinFrac);S.coinFrac-=coin;giveCoins(coin);Q.coins=(Q.coins||0)+coin;
+      if(S.taunt){rival=pick(['ちっ、とき直されたか…','解説をちゃんと読みやがったな…！']);mood='sad';}}
+    if(Q.part!=null){const P=S.daily.parts[Q.part];P.miss=(P.miss||[]).slice(1);if(fx.i+1>=fx.list.length)P.miss=[];}}
+  else if(ok){Q.ok++;Q.combo++;const fever=Q.combo>=10;gain=(10+Math.min(10,(Q.combo-1)*2))*(fever?2:1);S.xp+=gain;Q.xp+=gain;
     S.coinFrac=(S.coinFrac||0)+(Q.combo>=5?1:.5);coin=Math.floor(S.coinFrac);S.coinFrac-=coin;if(Math.random()<.04){coin+=5;lucky=true;}giveCoins(coin);Q.coins=(Q.coins||0)+coin;
     S.totalOk++;S.subjOk[q.subj]=(S.subjOk[q.subj]||0)+1;S.maxCombo=Math.max(S.maxCombo,Q.combo);
-    const w=S.wrong[q.id];if(w){w.ok++;w.last=Date.now();if(w.ok>=2){delete S.wrong[q.id];S.overcome++;q._over=true;giveCoins(3,'克服');}}
+    const w=S.wrong[q.id];if(w){w.last=Date.now();if(w.okd!==today()){w.ok++;w.okd=today();}if(w.ok>=2){delete S.wrong[q.id];S.overcome++;q._over=true;giveCoins(3,'克服');}}
     if(S.taunt){if(q._over){rival='くっ、取り返されたー！次は負けねーからな！';mood='sad';}
       else if(Q.miss>0){rival=pick(['ぐぬぬ…やるな！','ちっ、今のはまぐれだろ？','な、なかなかやるじゃねーか…']);mood='sad';}
       else if(Q.combo===5||Q.combo===10){rival=Q.combo===10?'な、なんだその連続正解は…！？フィーバーだと！？':'5れんぞく…ちょ、ちょっと待て！';mood='sad';}}
     Q.miss=0;}
-  else{Q.combo=0;Q.rv=(Q.rv||0)+1;Q.miss=(Q.miss||0)+1;Q.wrongs.push(q);const w=S.wrong[q.id];const clean=Object.assign({},q);delete clean.review;delete clean._over;delete clean.aid;
+  else{if(!giveup)Q.combo=0;(Q.miss_i||(Q.miss_i=[])).push(Q.i);Q.rv=(Q.rv||0)+1;Q.miss=(Q.miss||0)+1;Q.wrongs.push(q);const w=S.wrong[q.id];const clean=Object.assign({},q);delete clean.review;delete clean._over;delete clean.aid;
     S.wrong[q.id]={q:clean,ok:0,miss:(w?w.miss:0)+1,last:Date.now(),date:today(),given:String(v).slice(0,40)};
     const ks=Object.keys(S.wrong);if(ks.length>200){ks.sort((a,b)=>S.wrong[a].last-S.wrong[b].last).slice(0,ks.length-200).forEach(k=>delete S.wrong[k]);}
-    rival=tauntFor(q,{again:wasWrong||q.review,stop:prevCombo,miss:Q.miss});}
-  if(Q.part!=null){const P=S.daily.parts[Q.part];P.pos=Q.i+1;P.ok=Q.ok;}
+    rival=giveup||jd.warn?null:tauntFor(q,{again:wasWrong||q.review,stop:prevCombo,miss:Q.miss});}
+  if(Q.part!=null&&!fx){const P=S.daily.parts[Q.part];P.pos=Q.i+1;P.ok=Q.ok;P.miss=(Q.miss_i||[]).slice();}
   save();
   if(q.kind==='choice'){document.querySelectorAll('.choice').forEach(b=>{const c=q.choices[+b.dataset.choice];b.disabled=true;if(c===q.ans)b.classList.add('right');else if(c===v)b.classList.add('wrong');});}
   else{$('#ans').disabled=true;document.querySelector('#ansform button').disabled=true;}
+  Think.clearBar();
+  {const g=$('#giveup');if(g)g.parentNode.remove();}
   $('#combo').textContent=Q.combo>=2?Q.combo+'コンボ！':'';
   const vs=$('#vs');if(vs)vs.innerHTML=vsHTML();
   const qp=$('.quiz');if(qp)qp.classList.toggle('fever',Q.combo>=5);
   const fb=$('#fb');
-  fb.innerHTML=`<div class="fb ${ok?'ok':'ng'} pop"><div class="row" style="justify-content:space-between"><span class="mark">${ok?(RANKW.find(r=>Q.combo>=r[0])[1]):'MISS…'}</span>${ok?`<span class="combo">+${gain} XP${Q.combo>=10?'（FEVER 2倍）':''}</span>`:''}</div>
+  fb.innerHTML=`<div class="fb ${ok?'ok':'ng'} pop"><div class="row" style="justify-content:space-between"><span class="mark">${ok?(fx?'とき直し成功！':RANKW.find(r=>Q.combo>=r[0])[1]):giveup?'ここで覚えよう':'MISS…'}</span>${ok?`<span class="combo">+${gain} XP${Q.combo>=10?'（FEVER 2倍）':''}</span>`:''}</div>
    ${lucky?'<div class="chip ok" style="background:var(--gold);color:#2a1d00">ラッキー！ +5コイン</div>':''}
    ${rival?`<div class="rival ${ok?'lose':''}">${rivalSVG(mood)}<div class="bubble"><b>${RIVAL}</b>　${esc(rival)}</div></div>`:''}
-   ${ok?'':`<div>正しい答え：<b>${esc(q.ans)}</b>${q.kind==='input'?`　<span class="small muted">（きみの答え：${esc(v)}）</span>`:''}</div>`}
-   ${q._over?'<div class="chip ok">2回連続正解！この問題を克服しました</div>':''}
+   ${jd.warn?'<div class="note"><b>少し急ぎすぎかも。</b>次の3問は、問題を最後まで読んでから答えよう。わからないときは「わからない」を押してOK。コンボは切れないよ。</div>':''}
+   ${ok?'':`<div>正しい答え：<b>${esc(q.ans)}</b>${q.kind==='input'&&!giveup?`　<span class="small muted">（きみの答え：${esc(v)}）</span>`:''}</div>`}
+   ${q._over?'<div class="chip ok">ちがう日に2回正解！この問題を克服しました</div>':''}
    ${q.say?Kentei.scriptHTML(q):''}
-   <div class="exp small">${esc(q.exp)}</div>
-   <div><button class="btn" id="next">${Q.i+1<Q.qs.length?'次へ':'結果を見る'}（Enter）</button></div></div>`;
-  $('#next').onclick=next;setTimeout(()=>$('#next').focus(),30);renderTop();
+   <div class="exp${ok?' small':''}">${esc(q.exp)}</div>
+   <div><button class="btn" id="next">${fx?(fx.i+1<fx.list.length?'次へ':'結果を見る'):Q.i+1<Q.qs.length?'次へ':canRedo(Q)&&(Q.miss_i||[]).length?'とき直しへ':'結果を見る'}（Enter）</button></div></div>`;
+  $('#next').onclick=next;Q.nextAt=0;
+  if(ok)setTimeout(()=>{const b=$('#next');if(b)b.focus();},30);
+  else{const w=Think.expMs(q.exp),b=$('#next');Q.nextAt=Date.now()+w-60;Think.lock([b],w,b.parentNode,'解説を読もう',null,()=>b.focus());}
+  renderTop();
   const fbx=fb.querySelector('.fb');
   try{fbx.scrollIntoView({block:'nearest',behavior:RM()?'auto':'smooth'});}catch(e){}
   if(ok){sfx('ok',Q.combo);floatText(fbx,'+'+gain+' XP  +'+coin+'コイン');sparkle(fbx,Q.combo>=5?30:14);
-    const rk=RANKW.find(r=>Q.combo>=r[0]);banner(Q.combo>=2?`${Q.combo} COMBO ${rk[1]}`:rk[1],Q.combo>=5?'fev':'');flash(Q.combo>=5?'rgba(255,211,77,.35)':'rgba(79,208,138,.25)');
+    const rk=RANKW.find(r=>Math.max(1,Q.combo)>=r[0]);banner(Q.combo>=2?`${Q.combo} COMBO ${rk[1]}`:rk[1],Q.combo>=5?'fev':'');flash(Q.combo>=5?'rgba(255,211,77,.35)':'rgba(79,208,138,.25)');
     if(lucky)setTimeout(()=>{sfx('coin');banner('LUCKY! +5','fev');},350);
     if(Q.combo===10)confetti();}
+  else if(giveup||jd.warn){}
   else{sfx('ng');if(S.taunt>=2){shakeScreen();flash('rgba(210,63,63,.35)');banner('MISS','miss');}if(S.taunt>=3&&!RM())setTimeout(()=>sfx('laugh'),250);}
   const lv1=level().l;if(lv1>lv0){giveCoins(3*(lv1-lv0),'レベルアップ');save();setTimeout(()=>showLevelUp(lv1),500);}
   if(Q.goal){Q.goal=false;confetti();sfx('SR');toast(`きょうの目標 ${GOAL_MIN}分 達成！ +10コイン`);pendingTk=[];}
   flushTickets();}
 function vsHTML(){const Q=quiz;return `<span class="vs"><span>きみ <b class="num">${Q.ok}</b></span><span class="muted">-</span><span><b class="num">${Q.rv||0}</b> ${RIVAL}</span></span>`;}
-function next(){quiz.t=Date.now();quiz.i++;renderQuiz();window.scrollTo(0,0);}
+function next(){if(Date.now()<(quiz.nextAt||0))return;quiz.nextAt=0;if(quiz.fx)quiz.fx.i++;else quiz.i++;renderQuiz();window.scrollTo(0,0);}
 function renderResult(){
   const Q=quiz,n=Q.qs.length;let bonus=0,extra='';
   const lvA=level().l;
@@ -1127,7 +1161,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.tab){go(t.dataset.tab);return;}
   if(t.dataset.subj){practiceSubj=t.dataset.subj;render();return;}
   if(t.dataset.unit){const uid=t.dataset.unit,qs=[],seen=new Set();for(let i=0;i<60&&qs.length<10;i++){const o=makeQ(uid);if(!seen.has(o.id)){seen.add(o.id);qs.push(o);}}while(qs.length<10)qs.push(makeQ(uid));startQuiz(qs,`${SUBJ[U[uid].s].name}「${U[uid].name}」の練習`,'practice');return;}
-  if(t.dataset.choice!=null){if(quiz&&!quiz.answered)answer(quiz.qs[quiz.i].choices[+t.dataset.choice]);return;}
+  if(t.dataset.choice!=null){if(quiz&&!quiz.answered)answer(curQ().choices[+t.dataset.choice]);return;}
   const a=t.dataset.act;
   if(a==='part'){const k=+t.dataset.k,P=S.daily.parts[k];startQuiz(P.qs.map(q=>Object.assign({},q)),`きょうのメニュー（${SUBJ[P.subj].name}）`,'daily',k);}
   else if(a==='aiextra'){const v=t.dataset.v,x=aiExtraNext(v);if(!x){toast('新作セットが見つかりません');return;}
@@ -1140,11 +1174,12 @@ document.addEventListener('click',e=>{
   else if(a==='k-unit'){startQuiz(Kentei.unitQs(t.dataset.v),U[t.dataset.v].name+'の練習','practice');}
   else if(a==='k-today'){const c=Kentei.cur();startQuiz(Kentei.todayQs(c.id),c.name+' きょうの10問','practice');}
   else if(a==='k-mock'){const c=Kentei.cur();startQuiz(Kentei.mockQs(c.id),c.name+' ミニ模試','mock');if(quiz)quiz.mock=c.id;}
-  else if(a==='k-say'){if(quiz)Kentei.speak(quiz.qs[quiz.i]);}
-  else if(a==='k-script'){if(quiz)$('#kscript').innerHTML=Kentei.scriptHTML(quiz.qs[quiz.i]);}
+  else if(a==='k-say'){if(quiz)Kentei.speak(curQ());}
+  else if(a==='k-script'){if(quiz)$('#kscript').innerHTML=Kentei.scriptHTML(curQ());}
   else if(a==='review'){const ws=Object.values(S.wrong).sort((x,y)=>x.last-y.last).slice(0,10);startQuiz(shuffle(ws.map(w=>Object.assign({},w.q,{review:true}))),'まちがえた問題の復習','review');}
   else if(a==='weak'){const weak=UNITS.map(u=>({u,a:unitAcc(u.id)})).filter(x=>x.a.n>=3&&x.a.r<.7).sort((p,q)=>p.a.r-q.a.r).slice(0,3);const qs=[];const seen=new Set();let g=0;while(qs.length<10&&g++<100){const o=makeQ(weak[g%weak.length].u.id);if(!seen.has(o.id)){seen.add(o.id);qs.push(o);}}startQuiz(qs,'苦手な単元の練習','practice');}
   else if(a==='retry-wrong'){const w=quiz.wrongs.map(q=>Object.assign({},q,{review:true}));startQuiz(w,'まちがえた問題をもう一度','review',undefined,true);}
+  else if(a==='giveup'){if(quiz&&!quiz.answered)answer('',true);}
   else if(a==='report'){showReport();}
   else if(a==='pull'){doPull(1);}
   else if(a==='pull10'){doPull(10);}
@@ -1157,7 +1192,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
   if(!$('#ov').hidden){if(e.key==='Escape'&&!pulling){closeOv();if(quiz)renderTop();else render();}return;}
-  if(!quiz||quiz.done)return;const q=quiz.qs[quiz.i];if(!q)return;
+  if(!quiz||quiz.done)return;const q=curQ();if(!q)return;
   if(!quiz.answered&&q.kind==='choice'&&/^[1-4]$/.test(e.key)){const c=q.choices[+e.key-1];if(c!=null)answer(c);}
   else if(quiz.answered&&e.key==='Enter'&&document.activeElement&&document.activeElement.id!=='next'){e.preventDefault();next();}
 });
