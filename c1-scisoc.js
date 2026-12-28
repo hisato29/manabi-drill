@@ -2,7 +2,9 @@
    中1 理科・社会の問題データ（c1.html が読みこむ）
    1問の形: [問題文, 正解, [まちがいの選択肢3つ], 解説]
    gen: 計算問題などをその場で作る関数。{t:'num', q, num, hint, exp} か {t:'choice', q, ans, ds, exp} を返す
-   単元の並びは教科書のおおよその順（推測をふくむ）。社会は「地理 → 歴史」の順にならべている
+   単元の並び（＝「習った範囲」の順）はいちばん下の ORDER で決める。川崎市立中の採用教科書（令和7〜10年度）に合わせている:
+   理科＝啓林館「未来へひろがるサイエンス1」（生命→エネルギー→物質→地球）、社会＝地理 帝国書院・歴史 教育出版
+   （川崎市立中の1年社会の年間指導計画にならい、地理と歴史を交互に進める順）
    ========================================================= */
 (function(){
 const R = (a,b) => a + Math.floor(Math.random()*(b-a+1));
@@ -504,5 +506,14 @@ const SOC = [
   ['1392年、李成桂が朝鮮半島に建てた国は？','朝鮮国',['高麗','新羅','琉球王国'],'ハングルがつくられたのも朝鮮国の時代です。'],
  ]},
 ];
-window.SCISOC_C1 = {sci:SCI, soc:SOC};
+/* 並び順（＝学校で習う順）。川崎市立中学校の令和7年度 年間指導計画（1年 理科・社会）を目安にした
+   理科: 4〜6月 生命（植物→動物）／7〜10月 エネルギー（光→音→力）／11〜12月 物質／1〜3月 地球（地震→火山→地層）
+   社会: 5〜6月 地理 世界の姿・日本の姿（時差）→ 6〜8月 歴史 原始・古代 → 9月 地理 人々の生活と環境
+         → 10〜11月 歴史 中世（鎌倉・室町）→ 11〜2月 地理 世界の諸地域（アジア→ヨーロッパ→アフリカ→北アメリカ→南アメリカ・オセアニア） */
+const ORDER = {
+  sci:['c_s_plant','c_s_animal','c_s_light','c_s_sound','c_s_force','c_s_matter','c_s_gas','c_s_sol','c_s_state','c_s_quake','c_s_volcano','c_s_strata'],
+  soc:['c_g_world','c_g_japan','c_g_time','c_h_ancient','c_h_asuka','c_h_heian','c_g_life','c_h_kamakura','c_h_muromachi','c_g_asia','c_g_europe','c_g_africa','c_g_namerica','c_g_samerica']
+};
+const byOrder = (list, ids) => ids.map(id => list.find(u => u.id === id)).filter(Boolean).concat(list.filter(u => !ids.includes(u.id)));
+window.SCISOC_C1 = {sci:byOrder(SCI, ORDER.sci), soc:byOrder(SOC, ORDER.soc)};
 })();
