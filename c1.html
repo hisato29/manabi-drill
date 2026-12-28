@@ -10,6 +10,7 @@
 <script src="gear.js"></script>
 <script src="c1-scisoc.js"></script>
 <script src="c1-kyozai.js"></script>
+<script src="c1-pace.js"></script>
 <script src="c1-kentei-eiken.js"></script>
 <script src="c1-kentei-kanken.js"></script>
 <script src="c1-kentei.js"></script>
@@ -595,9 +596,10 @@ const UNITS=[
  ...SCISOC.soc.map(u=>({id:u.id,s:'soc',ch:u.ch,name:u.name,g:gScisoc(u)}))
 ];
 const U=Object.fromEntries(UNITS.map(u=>[u.id,u]));
-const DEFAULT_CUR={math:'m_hanpi',eng:'e_s3q',jpn:'j_hinshi',sci:'c_s_state',soc:'c_g_africa'}; // 12月末の推測（川崎市立中の年間指導計画の目安。学校とずれていたら「設定」で合わせる）
-// 単元の並びを教科書の順に変えた（2026-12-29）ときの、進度の直し方 [教科, 前の単元, 新しい単元]。1回だけ（S.curV）
-const CUR_FIX=[['eng','e_s3','e_s3q'],['eng','e_past','e_pasting'],['jpn','j_kana','j_hinshi'],['jpn','j_taketori','j_hinshi'],['soc','c_g_samerica','c_g_africa']];
+/* 今の単元（S.cur）は日付から自動で決まる（c1-pace.js）。「設定」で選んだ単元は S.curSet={教科:{u,d}} */
+const DEFAULT_CUR={math:'m_hanpi',eng:'e_s3q',jpn:'j_hinshi',sci:'c_s_state',soc:'c_g_africa'}; // 自動になる前（2026-12-29）の初期値。前の記録で「選んだ単元」を見分けるためだけに使う
+const PACE_LISTS=Object.fromEntries(SK.map(s=>[s,UNITS.filter(u=>u.s===s&&!u.always).map(u=>u.id)]));
+function refreshCur(){S.cur=C1_PACE.cur(S,today(),PACE_LISTS);}
 
 function makeQ(uid){const u=U[uid];const o=u.g();o.unit=uid;o.subj=u.s;o.id=uid+(o.bid!=null?'#'+o.bid:':'+o.q);return o;}
 Kentei.UNITS.forEach(u=>{U[u.id]=u;}); // 検定の単元は U にだけ足す（UNITS＝学校の単元には入れない）
@@ -607,9 +609,9 @@ const KEY='chu1-manabi-v1';
 function blank(){return {v:1,xp:0,days:{},log:{},wrong:{},overcome:0,totalOk:0,subjOk:{math:0,eng:0,jpn:0,sci:0,soc:0},maxCombo:0,badges:{},cur:Object.assign({},DEFAULT_CUR),daily:null,perfect:0,name:'',coins:0,pity:0,owned:{},seen:{},pulls:0,login:'',sound:true,taunt:3};}
 let S=blank();
 // 教科がふえる前の記録にも、新しい教科の進度と正解数の入れ物を足す
-function fixSubj(){if(!S.cur)S.cur=Object.assign({},DEFAULT_CUR);
-  if(!(S.curV>=3)){for(const [k,a,b] of CUR_FIX)if(S.cur[k]===a)S.cur[k]=b;S.curV=3;}
-  if(!S.subjOk)S.subjOk={};for(const k of SK){if(!U[S.cur[k]])S.cur[k]=DEFAULT_CUR[k];if(typeof S.subjOk[k]!=='number')S.subjOk[k]=0;}}
+function fixSubj(){
+  C1_PACE.migrate(S,today(),DEFAULT_CUR);refreshCur();
+  if(!S.subjOk)S.subjOk={};for(const k of SK)if(typeof S.subjOk[k]!=='number')S.subjOk[k]=0;}
 function load(){try{const t=localStorage.getItem(KEY);if(t){S=Object.assign(blank(),JSON.parse(t));}}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 
@@ -697,6 +699,7 @@ function aiPartQs(part,subj,aidPre,idPre){
       if(!q)return;seen.add(q.id);q.aid=aidPre+qi;qs.push(q);});
     return qs;}
 function ensureDaily(){
+  refreshCur(); // 日付が変わったら、今の単元も進める
   const D=S.daily,fresh=!D||D.date!==today()||!D.parts;
   // 教科がふえる前に作ったきょうのメニューには、足りない教科を足す（全部終わっている日はそのまま）
   if(!fresh&&!D.done){const miss=SK.filter(s=>!D.parts.some(p=>p.subj===s));if(miss.length){miss.forEach(s=>D.parts.push(buildPart(s,PART_N[s],lastStudyDay(),[])));save();}}
@@ -899,7 +902,7 @@ function vRecord(){
   return `<section class="panel"><h2>がんばりの記録</h2>
    <div class="kpis"><div class="kpi"><b class="num">${studyDays}</b><span>学習した日</span></div><div class="kpi"><b class="num">${n}</b><span>解いた問題</span></div><div class="kpi"><b class="num">${n?Math.round(ok/n*100):0}%</b><span>正答率</span></div><div class="kpi"><b class="num">${S.overcome}</b><span>克服した問題</span></div></div>
    <div class="note"><b>おうちの人へ（この1週間）</b><br>${weekly.map(([s,o,t])=>`${SUBJ[s].name}：${t?`${t}問中 ${o}問正解（${Math.round(o/t*100)}%）`:'まだ取り組んでいません'}`).join('　/　')}<br>
-   学校の進度の設定：${SK.map(s=>SUBJ[s].name+'「'+U[S.cur[s]].name+'」').join('、')}（「設定」で変えられます）</div></section>
+   学校の進度の設定：${SK.map(s=>SUBJ[s].name+'「'+U[S.cur[s]].name+'」').join('、')}（時期に合わせて自動で進みます。ずれていたら「設定」で変えられます）</div></section>
   ${SK.map(s=>`<section class="panel" style="margin-top:16px"><h3><span class="chip ${s}">${SUBJ[s].name}</span> 単元ごとの正答率</h3><div class="bars">${UNITS.filter(u=>u.s===s).map(u=>barHTML(u,unitAcc(u.id))).join('')}</div></section>`).join('')}
   <section class="panel" style="margin-top:16px"><h3>バッジ</h3><div class="badges">${BADGES.map(([id,name,d,ic])=>`<div class="bdg ${S.badges[id]?'got':''}"><span class="ic">${ic}</span><span class="t"><b>${name}</b><br><span class="muted">${d}</span></span></div>`).join('')}</div></section>`;}
 
@@ -909,8 +912,8 @@ function vSettings(){
    <div class="setrow"><label for="snd">効果音</label><select id="snd"><option value="1" ${S.sound?'selected':''}>オン</option><option value="0" ${S.sound?'':'selected'}>オフ</option></select></div>
    <div class="setrow"><label for="tnt">ライバル</label><select id="tnt">${[[3,'つよめ（煽りまくる）'],[2,'ふつう'],[1,'やさしい（はげます）'],[0,'なし']].map(([v,l])=>`<option value="${v}" ${S.taunt===v?'selected':''}>${l}</option>`).join('')}</select></div>
    <h3>学校で今やっている単元</h3>
-   <p class="small muted">ここで選んだ単元までを「習った範囲」として、きょうのメニューに出します。最初は12月ごろの進度を推測して入れてあります（川崎市立中の採用教科書の順番を想定。数学：教育出版「中学数学1」、英語：光村図書「Here We Go! 1」、国語：光村図書「国語1」、理科：啓林館、社会：地理 帝国書院・歴史 教育出版。社会は地理と歴史を交互に進める順に並べています）。</p>
-   ${SK.map(s=>`<div class="setrow"><label for="cur-${s}"><span class="chip ${s}">${SUBJ[s].name}</span></label><select id="cur-${s}" data-cur="${s}">${UNITS.filter(u=>u.s===s&&!u.always).map(u=>`<option value="${u.id}" ${S.cur[s]===u.id?'selected':''}>${esc(u.ch)}：${esc(u.name)}</option>`).join('')}</select></div>`).join('')}
+   <p class="small muted">さわらなくても、時期に合わせて自動で進みます（川崎市立中の年間指導計画の目安）。学校とずれているときだけ、今習っている単元を選んでください。そのあとは、選んだ単元から自動で進みます（夏休み・冬休みの間は進みません）。ここまでの単元を「習った範囲」として、きょうのメニューに出します。</p>
+   ${SK.map(s=>`<div class="setrow"><label for="cur-${s}"><span class="chip ${s}">${SUBJ[s].name}</span></label><select id="cur-${s}" data-cur="${s}"><option value="" ${S.curSet[s]?'':'selected'}>自動${S.curSet[s]?'（時期に合わせる）':'：'+esc(U[S.cur[s]].name)}</option>${UNITS.filter(u=>u.s===s&&!u.always).map(u=>`<option value="${u.id}" ${S.curSet[s]&&S.cur[s]===u.id?'selected':''}>${esc(u.ch)}：${esc(u.name)}</option>`).join('')}</select></div>`).join('')}
   </section>
   <section class="panel" style="margin-top:16px"><h3>おうちの人の設定</h3>
    <p>追加練習（きょうのメニュー以外の練習・復習・「もう一回」）は <b>1日 ${esc(extraLabel(extraMax()))}${extraMax()>0?'まで':''}</b>。きょうは ${extraUsed()} セットやりました。</p>
@@ -928,7 +931,7 @@ function vSettings(){
    <div class="row" id="reset-area"><button class="btn sm ghost" id="reset1">リセットする…</button></div>
   </section>`;}
 function bindSettings(){
-  document.querySelectorAll('[data-cur]').forEach(el=>el.addEventListener('change',()=>{S.cur[el.dataset.cur]=el.value;if(S.daily&&S.daily.parts&&!S.daily.parts.some(p=>p.pos>0))S.daily=null;save();toast('進度を変更しました');}));
+  document.querySelectorAll('[data-cur]').forEach(el=>el.addEventListener('change',()=>{const k=el.dataset.cur;if(el.value)S.curSet[k]={u:el.value,d:today()};else delete S.curSet[k];refreshCur();if(S.daily&&S.daily.parts&&!S.daily.parts.some(p=>p.pos>0))S.daily=null;save();toast(el.value?'進度を変更しました。ここから自動で進みます':'時期に合わせて自動で進みます');render();}));
   $('#tnt').addEventListener('change',e=>{S.taunt=+e.target.value;save();toast('ライバルの設定を変えました');});
   $('#snd').addEventListener('change',e=>{S.sound=e.target.value==='1';save();toast(S.sound?'効果音をオンにしました':'効果音をオフにしました');});
   $('#nm').addEventListener('change',e=>{S.name=e.target.value.trim().slice(0,20);save();toast('名前を保存しました');});
@@ -1164,7 +1167,6 @@ Kentei.init({get:()=>S,save,C,I,R,pick,shuffle,esc,unitAcc,today,extraLine});
 Gear.init({get:()=>S,save,toast,pace:2,render:()=>{if(tab==='gacha'&&!quiz)render();},fanfare:()=>{sfx('SSR');confetti();}});
 if(Gear.migrate(S))save();
 loginBonus();
-if(!S.cur||!U[S.cur.math])S.cur=Object.assign({},DEFAULT_CUR);
 fixSubj();
 render();
 setTimeout(flushTickets,400);
