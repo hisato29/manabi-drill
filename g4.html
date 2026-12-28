@@ -8,6 +8,7 @@
 <script type="module" src="cloud.js" data-keys="mainichi-drill-g4"></script>
 <script src="tickets.js"></script>
 <script src="gear.js"></script>
+<script src="think.js"></script>
 <script src="g4-scisoc.js"></script>
 </head>
 <body>
@@ -767,14 +768,18 @@ function fieldsHTML(q){
 function qtextHTML(t){ const [main,sub]=t.split('\n<<sub>>'); return fmt(main)+(sub?`<span class="sub">${fmt(sub)}</span>`:''); }
 function ansStr(q){ if (q.kind==='choice') return q.ans[0]; return q.fields.map((f,i)=> f.den?`{f:${q.ans[i]}/${f.den}}`:`${f.pre||''}${q.ans[i]}${f.post||''}`).join(' '); }
 
+/* とき直し：セットの最後に、まちがえた問題をもう一度だけ解く。点数・れんぞく・まちがいノートは変えない */
+function curQ(){ return sess.fx ? sess.fx.list[sess.fx.i] : sess.qs[sess.i]; }
+function missed(){ return sess.qs.filter((q,i)=>sess.res[i]===false); }
 function renderQuiz(){
-  const s=sess, q=s.qs[s.i]; s.qStart=Date.now();
+  const s=sess, q=curQ(), fx=s.fx; s.qStart=Date.now();
   const dots = s.qs.map((_,i)=>`<i class="${i<s.res.length?(s.res[i]?'ok':'ng'):''} ${i===s.i?'cur':''}"></i>`).join('');
   $('#main').innerHTML = `
     <div style="display:flex;flex-direction:column;gap:14px">
-      <div class="qhead"><span class="where">${esc(s.title)}　<span class="muted num">${s.i+1} / ${s.qs.length}</span></span><span class="dots" aria-hidden="true">${dots}</span><span class="combo ${s.combo>=5?'hot':''}">${s.combo>=2?esc(s.combo+'れんぞく！'):''}</span>${S.taunt!=='off'?`<span class="vs" id="vs">${vsHTML(s)}</span>`:''}<button class="link" data-act="quit">やめる</button></div>
+      <div class="qhead"><span class="where">${esc(s.title)}　<span class="muted num">${fx?fx.i+1:s.i+1} / ${fx?fx.list.length:s.qs.length}</span></span><span class="dots" aria-hidden="true">${dots}</span><span class="combo ${s.combo>=5?'hot':''}">${s.combo>=2?esc(s.combo+'れんぞく！'):''}</span>${S.taunt!=='off'?`<span class="vs" id="vs">${vsHTML(s)}</span>`:''}<button class="link" data-act="quit">やめる</button></div>
       <section class="card qcard ${s.combo>=5?'fever':''}" id="qcard">
-        <span class="qtag ${q.mid?'retry':''}">${esc(q.tag||SK[q.skill].name)}${q.tag&&q.tag!==SK[q.skill].name?'・'+esc(SK[q.skill].name):''}</span>
+        ${fx&&fx.i===0?'<p style="margin:0"><b>とき直しタイム！</b> さっきまちがえた問題を、もう一度だけといてみよう。点数はかわらないよ。</p>':''}
+        <span class="qtag ${q.mid?'retry':''}">${fx?'とき直し・':''}${esc(q.tag||SK[q.skill].name)}${q.tag&&q.tag!==SK[q.skill].name?'・'+esc(SK[q.skill].name):''}</span>
         <div class="qtext">${qtextHTML(q.text)}</div>
         ${fieldsHTML(q)}
         <div id="hintArea">${s.hint?`<div class="hintbox">ヒント：${fmt(q.hint)}</div>`:''}</div>
@@ -787,6 +792,9 @@ function renderQuiz(){
       </section>
       <p class="muted small" style="margin:0">Enterキーでこたえる・つぎへ。えらぶ問題は 1〜4 のキーでもOK。</p>
     </div>`;
+  s.lockMs=0;
+  if (q.kind==='choice'){ s.lockMs=Think.readMs(q.text,q.choices,s.slow>0); const box=$('.choices');
+    Think.lock(box.querySelectorAll('.choice'), s.lockMs, box, s.slow>0?'問題をさいごまで読んで、考えてからえらぼう':'まず問題を読もう', ()=>sess===s && s.phase==='ask'); }
   const f0=$('#f0'); if (f0) f0.focus();
 }
 
@@ -794,59 +802,71 @@ const normNum = s => { s=String(s).replace(/[０-９．－，]/g,c=>String.fromC
 const normKana = s => String(s).trim().replace(/\s/g,'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));
 
 function submit(choiceIdx){
-  const s=sess; if (s.phase!=='ask') return; const q=s.qs[s.i]; let ok;
+  const s=sess; if (s.phase!=='ask') return; const q=curQ(), fx=s.fx, giveup=choiceIdx==='giveup', ms=Date.now()-(s.qStart||Date.now()); let ok;
+  if (!giveup && q.kind==='choice' && ms<s.lockMs-60) return;   // まだ問題を読む時間
   if (q.kind==='choice'){ if (choiceIdx==null) return; ok = q.choices[choiceIdx]===q.ans[0]; s.picked=choiceIdx; }
   else if (choiceIdx==='giveup'){ ok=false; }
   else {
     const vals = q.fields.map((f,i)=>$('#f'+i).value);
     if (vals.some(v=>v.trim()==='')){ const c=$('#qcard'); c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); const e=q.fields.findIndex((f,i)=>vals[i].trim()===''); $('#f'+e).focus(); return; }
+    { const bad=q.fields.findIndex((f,i)=>!f.txt && Number.isNaN(normNum(vals[i]))); if (bad>=0){ toast('数字で答えてね。わからないときは「わからない」をおそう'); $('#f'+bad).focus(); return; } }
     ok = q.fields.every((f,i)=> f.txt ? normKana(vals[i])===q.ans[i] : Math.abs(normNum(vals[i])-q.ans[i]) < 1e-9*Math.max(1,Math.abs(q.ans[i])));
   }
   if (choiceIdx==='giveup' && q.kind==='choice') s.picked=-1;
   const given = q.kind==='choice' ? (s.picked>=0 ? q.choices[s.picked] : '') : (choiceIdx==='giveup' ? '' : q.fields.map((f,i)=>{ const e=$('#f'+i); return e?e.value.trim():''; }).join(' '));
-  record(q, ok, given, Math.round((Date.now()-(s.qStart||Date.now()))/1000), s.mode); s.phase='fb'; s.res.push(ok);
+  const jd=Think.judge(s,{ok,giveup,kind:q.kind,ms,lockMs:s.lockMs});
+  record(q, ok, given, Math.round(ms/1000), s.mode, (fx?':fix':'')+(giveup?':giveup':jd.fast?':fast':''), !!fx); s.phase='fb'; if (!fx) s.res.push(ok);
+  { const dd=S.days[dayKey()]; if (jd.fast) Think.count(dd,0); if (giveup) Think.count(dd,1); if (fx){ Think.count(dd,3); if (ok) Think.count(dd,2); } }
   { const dd=S.days[dayKey()], before=dd.sec||0; dd.sec = before + Math.min(180, Math.round((Date.now()-(s.qStart||Date.now()))/1000));
     if (before < CONFIG.goalMin*60 && dd.sec >= CONFIG.goalMin*60){ addCoins(10); s.coins=(s.coins||0)+10; setTimeout(()=>{ toast(`今日の目標${CONFIG.goalMin}分 達成！ <span class="coin"></span>+10`,'gold'); fanfare(2); },700); } }
   let gain=0;
   const prevCombo = s.combo, prevWrong = s.wrongRun||0;
-  if (ok){ gain = (s.hint?5:10) + Math.min(s.combo,5)*2; s.combo++; s.maxCombo=Math.max(s.maxCombo,s.combo); s.wrongRun=0; s.you=(s.you||0)+1; } else { s.combo=0; s.wrongRun=prevWrong+1; s.rival=(s.rival||0)+1; }
+  if (fx){ if (ok) gain=5; }
+  else if (ok){ gain = (s.hint?5:10) + Math.min(s.combo,5)*2; s.combo++; s.maxCombo=Math.max(s.maxCombo,s.combo); s.wrongRun=0; s.you=(s.you||0)+1; } else { if (!giveup) s.combo=0; s.wrongRun=prevWrong+1; s.rival=(s.rival||0)+1; }
   const lv0 = lvOf(S.xp);
   s.xp += gain; S.xp += gain;
   let cg = 0;
   let lucky=false;
-  if (ok){ cg = s.combo>=5 ? 2 : 1; if (q.mid) cg += 3; if (Math.random()<.08){ lucky=true; cg += 5; } }
-  if (ok && stars(q.skill)===3 && !S.mastered[q.skill]){ S.mastered[q.skill]=1; cg += 20; setTimeout(()=>toast(`単元マスター！「${esc(SK[q.skill].name)}」で★3つ <span class="coin"></span>+20`,'gold'),400); }
+  if (ok && !fx){ cg = s.combo>=5 ? 2 : 1; if (q.mid) cg += 3; if (Math.random()<.08){ lucky=true; cg += 5; } }
+  if (ok && !fx && stars(q.skill)===3 && !S.mastered[q.skill]){ S.mastered[q.skill]=1; cg += 20; setTimeout(()=>toast(`単元マスター！「${esc(SK[q.skill].name)}」で★3つ <span class="coin"></span>+20`,'gold'),400); }
   addCoins(cg); s.coins = (s.coins||0) + cg;
   checkLevel(lv0);
   save(); beep(ok, s.combo);
   // 画面
+  Think.clearBar();
   document.querySelectorAll('#qcard input').forEach(i=>i.disabled=true);
   if (q.kind==='choice') document.querySelectorAll('.choice').forEach((b,i)=>{ b.disabled=true; if(q.choices[i]===q.ans[0]) b.classList.add('right'); else if(i===s.picked) b.classList.add('wrong'); });
-  const last = s.i===s.qs.length-1;
-  $('#acts').innerHTML = `<button class="go" data-act="next" id="nextBtn">${last?'けっかを見る':'つぎへ'}</button>`;
+  const last = fx ? fx.i===fx.list.length-1 : s.i===s.qs.length-1, toFix = last && !fx && missed().length>0;
+  const taunt = giveup||jd.warn||fx ? '' : rivalLine(q, prevCombo, s.wrongRun);
+  const warn = jd.warn ? '<div style="margin-bottom:6px"><b>少しいそぎすぎかも。</b>次の3問は、さいごまで読んでから答えよう。わからないときは「わからない」でだいじょうぶ。れんぞくは切れないよ。</div>' : '';
+  $('#acts').innerHTML = `<button class="go" data-act="next" id="nextBtn">${toFix?'とき直しへ':last?'けっかを見る':'つぎへ'}</button>`;
   $('#fb').innerHTML = ok
-    ? `<div class="fb ok">${hanamaruSVG()}<div><h3>${pick(PRAISE)}</h3><div class="small">${esc(COMBO_MSG(s.combo))} <span class="num">+${gain}pt</span></div></div></div>`
-    : rivalLine(q, prevCombo, s.wrongRun) ? `<div class="fb ng rivalfb">${rivalSVG(70)}<div><div class="bubble">${esc(rivalLine(q, prevCombo, s.wrongRun))}</div><div>正しい答え：<b>${fmt(ansStr(q))}</b></div><div class="exp">${fmt(q.exp)}</div><div class="small muted" style="margin-top:4px">この問題はまちがいノートへ。明日のメニューでリベンジできるよ。</div></div></div>`
-    : `<div class="fb ng"><div class="oshii" aria-hidden="true">！</div><div><h3>おしい！</h3><div>正しい答え：<b>${fmt(ansStr(q))}</b></div><div class="exp">${fmt(q.exp)}</div><div class="small muted" style="margin-top:4px">まちがいノートに入れたよ。明日のメニューでもう一度出るよ。</div></div></div>`;
-  renderTop(); $('#nextBtn').focus();
+    ? `<div class="fb ok">${hanamaruSVG()}<div><h3>${fx?'とき直し、せいこう！':pick(PRAISE)}</h3><div class="small">${fx?'':esc(COMBO_MSG(s.combo))} <span class="num">+${gain}pt</span></div></div></div>`
+    : taunt ? `<div class="fb ng rivalfb">${rivalSVG(70)}<div><div class="bubble">${esc(taunt)}</div><div>正しい答え：<b>${fmt(ansStr(q))}</b></div><div class="exp">${fmt(q.exp)}</div><div class="small muted" style="margin-top:4px">この問題はまちがいノートへ。明日のメニューでリベンジできるよ。</div></div></div>`
+    : `<div class="fb ng"><div class="oshii" aria-hidden="true">！</div><div>${warn}<h3>${giveup?'ここでおぼえよう':'おしい！'}</h3><div>正しい答え：<b>${fmt(ansStr(q))}</b></div><div class="exp">${fmt(q.exp)}</div><div class="small muted" style="margin-top:4px">まちがいノートに入れたよ。明日のメニューでもう一度出るよ。</div></div></div>`;
+  renderTop(); s.nextAt=0;
+  if (ok) $('#nextBtn').focus();
+  else { const w=Think.expMs(q.exp), b=$('#nextBtn'); s.nextAt=Date.now()+w-60; Think.lock([b], w, $('#acts'), 'かいせつを読もう', null, ()=>b.focus()); }
   const card=$('#qcard');
   if (ok) {
-    popAt($('#nextBtn'), `+${cg}`); sparkle(card, s.combo);
-    if (q.mid) setTimeout(()=>toast(S.taunt!=='off'&&S.taunt!=='soft'?'まちがいを克服！ ライバル「くっ、取り返されたー！」 <span class="coin"></span>+3':'まちがいをこくふく！ <span class="coin"></span>+3'),200);
+    if (cg) popAt($('#nextBtn'), `+${cg}`); sparkle(card, s.combo);
+    if (fx) {}
+    else if (q.mid) setTimeout(()=>toast(S.taunt!=='off'&&S.taunt!=='soft'?'まちがいを克服！ ライバル「くっ、取り返されたー！」 <span class="coin"></span>+3':'まちがいをこくふく！ <span class="coin"></span>+3'),200);
     else if (prevWrong>0 && S.taunt!=='off' && S.taunt!=='soft') setTimeout(()=>toast('ライバル「ぐぬぬ…やるな！」'),250);
     if (lucky) setTimeout(()=>{ toast('ラッキー！ <span class="coin"></span>+5','gold'); if(S.sound){ tone(1568,0,.12,'square',.06); tone(2093,.1,.25,'square',.06); } },500);
-    if (s.combo===5) setTimeout(()=>toast('フィーバー突入！ コイン2倍！','gold'),150);
-  } else if (card){ card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
+    if (s.combo===5 && !fx) setTimeout(()=>toast('フィーバー突入！ コイン2倍！','gold'),150);
+  } else if (card && !giveup){ card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); }
   if (card) card.classList.toggle('fever', s.combo>=5);
-  rankFx(ok ? (s.combo>=10?['FEVER!!','fev']:s.combo>=7?['AMAZING!','ama']:s.combo>=5?['EXCELLENT!','exc']:s.combo>=3?['GREAT!','gre']:['GOOD!','goo']) : ['MISS…','miss']);
+  if (ok || !(giveup||jd.warn)) rankFx(ok ? (s.combo>=10?['FEVER!!','fev']:s.combo>=7?['AMAZING!','ama']:s.combo>=5?['EXCELLENT!','exc']:s.combo>=3?['GREAT!','gre']:['GOOD!','goo']) : ['MISS…','miss']);
   const vs=$('#vs'); if (vs) vs.innerHTML=vsHTML(s);
 }
 
-function record(q, ok, given, sec, src){
+function record(q, ok, given, sec, src, note, fix){
   const today=dayKey(), yest=addDays(today,-1);
   // 1問ごとの記録（翌日の問題づくりに使う。14日分）
-  { const ql=S.qlog||(S.qlog={}); (ql[today]||(ql[today]=[])).push([q.skill, ok?1:0, String(given==null?'':given).slice(0,40), sec||0, (src||'')+(q.mid?':retry':''), q.aid||'']);
+  { const ql=S.qlog||(S.qlog={}); (ql[today]||(ql[today]=[])).push([q.skill, ok?1:0, String(given==null?'':given).slice(0,40), sec||0, (src||'')+(q.mid?':retry':'')+(note||''), q.aid||'']);
     Object.keys(ql).sort().slice(0,-14).forEach(k=>delete ql[k]); }
+  if (fix) return;   // とき直しは成績・まちがいノートに入れない
   if (S.lastDay!==today){ S.streak = S.lastDay===yest ? S.streak+1 : 1; S.lastDay=today; S.best=Math.max(S.best,S.streak); }
   const st=stat(q.skill); st.n++; if(ok) st.ok++; st.rec.push(ok?1:0); if (st.rec.length>20) st.rec.shift();
   const d = S.days[today] || (S.days[today]={n:0,ok:0,xp:0,sk:{}}); d.n++; if(ok) d.ok++; d.sk[q.skill]=(d.sk[q.skill]||0)+(ok?0:1);
@@ -858,7 +878,9 @@ function record(q, ok, given, sec, src){
 }
 
 function next(){
-  const s=sess; if (s.phase!=='fb') return;
+  const s=sess; if (s.phase!=='fb' || Date.now()<(s.nextAt||0)) return;
+  if (!s.fx && s.i===s.qs.length-1){ const w=missed().slice(0,Think.REDO_MAX); if (w.length) s.fx={i:-1, list:w.map(q=>({...q, ...(q.choices?{choices:shuffle(q.choices)}:{})}))}; }
+  if (s.fx){ if (s.fx.i<s.fx.list.length-1){ s.fx.i++; s.phase='ask'; s.hint=false; renderQuiz(); return; } finish(); return; }
   if (s.i<s.qs.length-1){ s.i++; s.phase='ask'; s.hint=false; renderQuiz(); return; }
   finish();
 }
@@ -911,6 +933,7 @@ function reportText(){
     `連続学習：${S.streak}日`,
     `苦手：${weak.length?weak.join('、'):'とくになし'}`,
     `まちがいノート：${S.mistakes.length}問（これまでに${S.cleared}問克服）`];
+  { const k=Think.reportLine(d); if (k) lines.push(k); }
   if (S.plan && S.plan.day===today && S.plan.ai && S.plan.parentNote) lines.push(`今日の問題のねらい：${S.plan.parentNote}`);
   if (Tickets.reportLine(S)) lines.push(Tickets.reportLine(S));
   lines.push(Gear.reportLine(S));
@@ -1154,6 +1177,7 @@ function confetti(){
 /* ---------- 操作 ---------- */
 document.addEventListener('click', e=>{
   const b=e.target.closest('[data-act]'); if(!b) return; const a=b.dataset.act, v=b.dataset.v;
+  if ((a==='tab'||a==='quit') && view==='quiz' && sess && sess.fx) finish();   // とき直しの途中でやめても、メニューは終わったことにする
   if (a==='tab'){ if (view==='quiz' && sess && sess.phase) {} view=v; sess = v==='home'?null:sess; render(); window.scrollTo(0,0); }
   else if (a==='menu'){ ensurePlan(); startSession(v,'menu',S.plan[v].qs.map(q=>({...q})),`今日の${SUBJ[v].name}メニュー`); }
   else if (a==='aiextra'){ const x=aiExtraNext(v), qs=x&&aiPartQs(x,v,`${dayKey()}#x${x.id}.`);
@@ -1166,7 +1190,7 @@ document.addEventListener('click', e=>{
   else if (a==='submit') submit();
   else if (a==='choose') submit(Number(b.dataset.i));
   else if (a==='giveup') submit('giveup');
-  else if (a==='hint'){ sess.hint=true; $('#hintArea').innerHTML=`<div class="hintbox">ヒント：${fmt(sess.qs[sess.i].hint)}</div>`; b.remove(); const f=$('#f0'); if(f) f.focus(); }
+  else if (a==='hint'){ sess.hint=true; $('#hintArea').innerHTML=`<div class="hintbox">ヒント：${fmt(curQ().hint)}</div>`; b.remove(); const f=$('#f0'); if(f) f.focus(); }
   else if (a==='next') next();
   else if (a==='pull1') pull(1);
   else if (a==='pull10') pull(10);
@@ -1179,7 +1203,7 @@ document.addEventListener('keydown', e=>{
   if (view!=='quiz' || !sess) return;
   if (e.isComposing || e.keyCode===229) return;
   if (e.key==='Enter'){ e.preventDefault(); if (sess.phase==='ask') submit(); else next(); return; }
-  const q=sess.qs[sess.i];
+  const q=curQ();
   if (sess.phase==='ask' && q.kind==='choice' && /^[1-4]$/.test(e.key)) submit(Number(e.key)-1);
 });
 document.addEventListener('change', e=>{
