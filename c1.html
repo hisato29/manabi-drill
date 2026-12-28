@@ -9,6 +9,7 @@
 <script src="tickets.js"></script>
 <script src="gear.js"></script>
 <script src="c1-scisoc.js"></script>
+<script src="c1-kyozai.js"></script>
 <script src="c1-kentei-eiken.js"></script>
 <script src="c1-kentei-kanken.js"></script>
 <script src="c1-kentei.js"></script>
@@ -466,13 +467,13 @@ be(){const t=R(0,2),[s,v]=pick(beSubj);let c=pick(beComp);
   if(t===1){const S=s==='I'?'you':s==='You'?'I':s;const vv=S==='I'?'Am':S==='you'?'Are':(beSubj.find(x=>x[0]===S)[1]==='is'?'Is':'Are');
     return C(`( ) ${S==='I'?'I':S==='you'?'you':S.replace(/^My/,'your').replace(/^We$/,'we').replace(/^They$/,'they').replace(/^He$/,'he').replace(/^She$/,'she')} ${c}?`,vv,['Am','Is','Are'],`be動詞の疑問文は be動詞を主語の前に出します。主語に合わせて ${vv}。`);}
   return C(`${s} ( ) not ${c}.`,v,['am','is','are'],`be動詞の否定文は be動詞の後ろに not。主語が ${s} なので ${v}。`);},
-doq(){const t=R(0,3);
-  if(t<=1){const third=Math.random()<.5,S=third?pick(sing3):pick(plur),vp=pick(doVp),a=third?'Does':'Do';
-    return C(`( ) ${S} ${vp}?`,a,['Do','Does','Are','Is'],`一般動詞の疑問文。主語が ${S} ${third?'（3人称単数）なので Does':'なので Do'}。動詞は原形のまま。`);}
-  if(t===2){const third=Math.random()<.5,S=third?cap(pick(sing3)):pick(['I','You','We','They']),vp=pick(doVp),a=third?'doesn\'t':'don\'t';
-    return C(`${S} ( ) ${vp}.`,a,['don\'t','doesn\'t','isn\'t','aren\'t'],`一般動詞の否定文。主語が ${S} ${third?'（3人称単数）なので doesn\'t':'なので don\'t'}。後ろの動詞は原形。`);}
-  const third=Math.random()<.5,S=third?pick(sing3):pick(plur),a=third?'Is':'Are';
-  return C(`( ) ${S} busy today?`,a,['Do','Does','Are','Is'],`busy（忙しい）は動詞ではないので be動詞を使います。主語に合わせて ${a}。`);},
+doq(){const t=R(0,3); // Does / doesn't は Unit 6 の e_s3q で出す
+  if(t<=1){const S=pick(plur),vp=pick(doVp);
+    return C(`( ) ${S} ${vp}?`,'Do',['Do','Are','Is'],`一般動詞の疑問文は〈Do＋主語＋動詞の原形〉。主語が ${S} なので Do。`);}
+  if(t===2){const S=pick(['I','You','We','They']),vp=pick(doVp);
+    return C(`${S} ( ) ${vp}.`,'don\'t',['don\'t','aren\'t','isn\'t'],`一般動詞の否定文は don't ＋ 動詞の原形。be動詞（aren't など）は使いません。`);}
+  const S=pick(plur);
+  return C(`( ) ${S} busy today?`,'Are',['Do','Are','Is'],`busy（忙しい）は動詞ではないので be動詞を使います。主語に合わせて Are。`);},
 s3(){
   if(Math.random()<.25){const [b,,o]=pick(v3),S=pick(['I','You','My friends','They','We']);
     return I(`${S} (${b}) ${o} every day.\n（ ）の動詞を正しい形に`,b,[b],`主語が ${S} で3人称単数ではないので、原形のまま ${b}。ひっかけ注意！`,{hint:'英語で入力'});}
@@ -530,48 +531,73 @@ function gScisoc(u){return ()=>{
     return g.t==='num'?I(g.q,String(g.num),null,g.exp,{check:'num',num:g.num,hint:g.hint}):C(g.q,g.ans,[g.ans].concat(g.ds),g.exp);}
   const i=R(0,u.items.length-1),b=u.items[i],o=C(b[0],b[1],[b[1]].concat(b[2]),b[3]);o.bid=i;return o;};}
 const SCISOC=window.SCISOC_C1||{sci:[],soc:[]};
-/* ====== 単元一覧（並び＝教科書の順。推測をふくむ） ====== */
+/* ====== 単元一覧（並び＝教科書の順） ======
+   数学 教育出版「中学数学1」（全8章）／英語 光村図書「Here We Go! 1」（Unit 1〜8）／国語 光村図書「国語1」（言葉・漢字・文法・古典の順）
+   新しい単元の問題は c1-kyozai.js、理科・社会は c1-scisoc.js */
+const KZ=window.C1_KYOZAI({C,I,R,nz,pick,shuffle,sn,pn,fromBank});
 const UNITS=[
- {id:'m_add',s:'math',ch:'1章 正負の数',name:'たし算・ひき算',g:gMath.add},
- {id:'m_mul',s:'math',ch:'1章 正負の数',name:'かけ算・わり算',g:gMath.mul},
- {id:'m_pow',s:'math',ch:'1章 正負の数',name:'累乗',g:gMath.pow},
- {id:'m_mix',s:'math',ch:'1章 正負の数',name:'四則の混じった計算',g:gMath.mix},
- {id:'m_simp',s:'math',ch:'2章 文字の式',name:'式の加法・減法',g:gMath.simp},
- {id:'m_dist',s:'math',ch:'2章 文字の式',name:'分配法則・式÷数',g:gMath.dist},
- {id:'m_sub',s:'math',ch:'2章 文字の式',name:'式の値（代入）',g:gMath.sub},
- {id:'m_eq1',s:'math',ch:'3章 方程式',name:'一次方程式（基本）',g:gMath.eq1},
- {id:'m_eq2',s:'math',ch:'3章 方程式',name:'両辺に x がある方程式',g:gMath.eq2},
- {id:'m_eq3',s:'math',ch:'3章 方程式',name:'かっこのある方程式',g:gMath.eq3},
- {id:'m_word',s:'math',ch:'3章 方程式',name:'方程式の文章題',g:gMath.word},
- {id:'m_hirei',s:'math',ch:'4章 比例と反比例',name:'比例',g:gMath.hirei},
- {id:'m_hanpi',s:'math',ch:'4章 比例と反比例',name:'反比例',g:gMath.hanpi},
- {id:'m_zukei',s:'math',ch:'5章 平面図形',name:'図形の用語・移動・作図',g:gMath.zukei},
- {id:'m_ougi',s:'math',ch:'5章 平面図形',name:'おうぎ形',g:gMath.ougi},
- {id:'m_kukan',s:'math',ch:'6章 空間図形',name:'立体の体積・表面積',g:gMath.kukan},
+ {id:'m_prime',s:'math',ch:'1章 整数の見方',name:'素数と素因数分解',g:KZ.m_prime},
+ {id:'m_abs',s:'math',ch:'2章 正の数、負の数',name:'絶対値と数の大小',g:KZ.m_abs},
+ {id:'m_add',s:'math',ch:'2章 正の数、負の数',name:'たし算・ひき算',g:gMath.add},
+ {id:'m_mul',s:'math',ch:'2章 正の数、負の数',name:'かけ算・わり算',g:gMath.mul},
+ {id:'m_pow',s:'math',ch:'2章 正の数、負の数',name:'累乗',g:gMath.pow},
+ {id:'m_mix',s:'math',ch:'2章 正の数、負の数',name:'四則の混じった計算',g:gMath.mix},
+ {id:'m_moji',s:'math',ch:'3章 文字と式',name:'文字を使った式の表し方',g:KZ.m_moji},
+ {id:'m_sub',s:'math',ch:'3章 文字と式',name:'式の値（代入）',g:gMath.sub},
+ {id:'m_simp',s:'math',ch:'3章 文字と式',name:'式の加法・減法',g:gMath.simp},
+ {id:'m_dist',s:'math',ch:'3章 文字と式',name:'分配法則・式÷数',g:gMath.dist},
+ {id:'m_kankei',s:'math',ch:'3章 文字と式',name:'等式・不等式で表す',g:KZ.m_kankei},
+ {id:'m_eq1',s:'math',ch:'4章 方程式',name:'一次方程式（基本）',g:gMath.eq1},
+ {id:'m_eq2',s:'math',ch:'4章 方程式',name:'両辺に x がある方程式',g:gMath.eq2},
+ {id:'m_eq3',s:'math',ch:'4章 方程式',name:'かっこのある方程式',g:gMath.eq3},
+ {id:'m_hireishiki',s:'math',ch:'4章 方程式',name:'比例式',g:KZ.m_hireishiki},
+ {id:'m_word',s:'math',ch:'4章 方程式',name:'方程式の文章題',g:gMath.word},
+ {id:'m_hirei',s:'math',ch:'5章 比例と反比例',name:'比例',g:gMath.hirei},
+ {id:'m_hanpi',s:'math',ch:'5章 比例と反比例',name:'反比例',g:gMath.hanpi},
+ {id:'m_riyou',s:'math',ch:'5章 比例と反比例',name:'比例と反比例の利用',g:KZ.m_riyou},
+ {id:'m_zukei',s:'math',ch:'6章 平面図形',name:'図形の用語・移動・作図',g:gMath.zukei},
+ {id:'m_ougi',s:'math',ch:'6章 平面図形',name:'おうぎ形',g:gMath.ougi},
+ {id:'m_ichi',s:'math',ch:'7章 空間図形',name:'いろいろな立体・位置関係・投影図',g:KZ.m_ichi},
+ {id:'m_kukan',s:'math',ch:'7章 空間図形',name:'立体の体積・表面積',g:gMath.kukan},
+ {id:'m_data',s:'math',ch:'8章 データの分析',name:'代表値・相対度数・確率',g:KZ.m_data},
  {id:'e_words',s:'eng',ch:'単語',name:'中1の基本単語',g:gEng.words,always:true},
- {id:'e_be',s:'eng',ch:'be動詞・一般動詞',name:'be動詞（am / is / are）',g:gEng.be},
- {id:'e_doq',s:'eng',ch:'be動詞・一般動詞',name:'一般動詞の疑問文・否定文',g:gEng.doq},
- {id:'e_plural',s:'eng',ch:'名詞',name:'名詞の複数形',g:gEng.plural},
- {id:'e_can',s:'eng',ch:'can',name:'can の文',g:gEng.can},
- {id:'e_wh',s:'eng',ch:'疑問詞',name:'疑問詞（What / Where など）',g:gEng.wh},
- {id:'e_pron',s:'eng',ch:'代名詞',name:'代名詞（I / my / me / mine）',g:gEng.pron},
- {id:'e_s3',s:'eng',ch:'3人称単数現在',name:'3単現の s',g:gEng.s3},
- {id:'e_ing',s:'eng',ch:'現在進行形',name:'現在進行形（ing 形）',g:gEng.ing},
- {id:'e_past',s:'eng',ch:'過去形',name:'一般動詞の過去形',g:gEng.past},
+ {id:'e_be',s:'eng',ch:'Unit 1・2',name:'be動詞（am / is / are）',g:gEng.be},
+ {id:'e_doq',s:'eng',ch:'Unit 1・2',name:'一般動詞の疑問文・否定文',g:gEng.doq},
+ {id:'e_can',s:'eng',ch:'Unit 1・2',name:'can の文',g:gEng.can},
+ {id:'e_plural',s:'eng',ch:'Unit 3',name:'名詞の複数形',g:gEng.plural},
+ {id:'e_want',s:'eng',ch:'Unit 3',name:'want to ・ like 〜ing',g:KZ.e_want},
+ {id:'e_this',s:'eng',ch:'Unit 4',name:'This is / He is / Who / Whose',g:KZ.e_this},
+ {id:'e_pron',s:'eng',ch:'Unit 4',name:'代名詞（I / my / me / mine）',g:gEng.pron},
+ {id:'e_imp',s:'eng',ch:'Unit 5',name:'命令文・Let’s・注文の表現',g:KZ.e_imp},
+ {id:'e_wh',s:'eng',ch:'Unit 5',name:'疑問詞（What / Where など）',g:gEng.wh},
+ {id:'e_s3',s:'eng',ch:'Unit 6',name:'3単現の s',g:gEng.s3},
+ {id:'e_s3q',s:'eng',ch:'Unit 6',name:'3単現の疑問文・否定文（does）',g:KZ.e_s3q},
+ {id:'e_past',s:'eng',ch:'Unit 7',name:'一般動詞の過去形',g:gEng.past},
+ {id:'e_pastq',s:'eng',ch:'Unit 7',name:'過去の疑問文・否定文と was / were',g:KZ.e_pastq},
+ {id:'e_ing',s:'eng',ch:'Unit 8',name:'現在進行形（ing 形）',g:gEng.ing},
+ {id:'e_pasting',s:'eng',ch:'Unit 8',name:'過去進行形',g:KZ.e_pasting},
  {id:'j_read',s:'jpn',ch:'漢字',name:'漢字の読み',g:gJpn.read,always:true},
  {id:'j_write',s:'jpn',ch:'漢字',name:'同音異義語の書き分け',g:gJpn.write,always:true},
- {id:'j_bunsetsu',s:'jpn',ch:'文法',name:'文節に分ける',g:gJpn.bunsetsu},
+ {id:'j_bushu',s:'jpn',ch:'漢字1',name:'漢字の組み立てと部首',g:KZ.j_bushu},
+ {id:'j_shiji',s:'jpn',ch:'言葉2',name:'指示する語句と接続する語句',g:KZ.j_shiji},
+ {id:'j_hyogen',s:'jpn',ch:'言葉3',name:'さまざまな表現技法',g:KZ.j_hyogen},
+ {id:'j_bunsetsu',s:'jpn',ch:'文法1 言葉の単位',name:'文節に分ける',g:gJpn.bunsetsu},
  {id:'j_kanyo',s:'jpn',ch:'語彙',name:'慣用句・ことわざ・四字熟語',g:gJpn.kanyo},
  {id:'j_taigi',s:'jpn',ch:'語彙',name:'対義語',g:gJpn.taigi},
- {id:'j_hinshi',s:'jpn',ch:'文法',name:'品詞の見分け',g:gJpn.hinshi},
+ {id:'j_onkun',s:'jpn',ch:'漢字2',name:'漢字の音訓',g:KZ.j_onkun},
+ {id:'j_kumitate',s:'jpn',ch:'文法2 文の組み立て',name:'主語・述語・修飾語など',g:KZ.j_kumitate},
  {id:'j_kana',s:'jpn',ch:'古典',name:'歴史的仮名遣い',g:gJpn.kana},
  {id:'j_taketori',s:'jpn',ch:'古典',name:'竹取物語',g:gJpn.taketori},
+ {id:'j_koji',s:'jpn',ch:'古典',name:'故事成語・漢文の基本',g:KZ.j_koji},
+ {id:'j_hinshi',s:'jpn',ch:'文法3 単語の分類',name:'品詞の見分け',g:gJpn.hinshi},
+ {id:'j_naritachi',s:'jpn',ch:'漢字3',name:'漢字の成り立ち',g:KZ.j_naritachi},
  ...SCISOC.sci.map(u=>({id:u.id,s:'sci',ch:u.ch,name:u.name,g:gScisoc(u)})),
  ...SCISOC.soc.map(u=>({id:u.id,s:'soc',ch:u.ch,name:u.name,g:gScisoc(u)}))
 ];
 const U=Object.fromEntries(UNITS.map(u=>[u.id,u]));
-const DEFAULT_CUR={math:'m_hanpi',eng:'e_s3',jpn:'j_hinshi',sci:'c_s_sol',soc:'c_g_europe'}; // 12月時点の推測（理科・社会は川崎市立中の年間指導計画の目安。学校とずれていたら「設定」で合わせる）
-const OLD_DEF={sci:'c_s_state',soc:'c_g_samerica'}; // 単元の並びを教科書に合わせる前（2026-12-12）の初期値
+const DEFAULT_CUR={math:'m_hanpi',eng:'e_s3q',jpn:'j_hinshi',sci:'c_s_state',soc:'c_g_africa'}; // 12月末の推測（川崎市立中の年間指導計画の目安。学校とずれていたら「設定」で合わせる）
+// 単元の並びを教科書の順に変えた（2026-12-29）ときの、進度の直し方 [教科, 前の単元, 新しい単元]。1回だけ（S.curV）
+const CUR_FIX=[['eng','e_s3','e_s3q'],['eng','e_past','e_pasting'],['jpn','j_kana','j_hinshi'],['jpn','j_taketori','j_hinshi'],['soc','c_g_samerica','c_g_africa']];
 
 function makeQ(uid){const u=U[uid];const o=u.g();o.unit=uid;o.subj=u.s;o.id=uid+(o.bid!=null?'#'+o.bid:':'+o.q);return o;}
 Kentei.UNITS.forEach(u=>{U[u.id]=u;}); // 検定の単元は U にだけ足す（UNITS＝学校の単元には入れない）
@@ -582,8 +608,8 @@ function blank(){return {v:1,xp:0,days:{},log:{},wrong:{},overcome:0,totalOk:0,s
 let S=blank();
 // 教科がふえる前の記録にも、新しい教科の進度と正解数の入れ物を足す
 function fixSubj(){if(!S.cur)S.cur=Object.assign({},DEFAULT_CUR);
-  // 理科・社会の並びを変えた日の前の初期値のままなら、新しい初期値にする（おうちの人が選んだ単元は変えない）
-  if(!S.curV){if(S.cur.sci===OLD_DEF.sci&&S.cur.soc===OLD_DEF.soc){S.cur.sci=DEFAULT_CUR.sci;S.cur.soc=DEFAULT_CUR.soc;}S.curV=2;}if(!S.subjOk)S.subjOk={};for(const k of SK){if(!U[S.cur[k]])S.cur[k]=DEFAULT_CUR[k];if(typeof S.subjOk[k]!=='number')S.subjOk[k]=0;}}
+  if(!(S.curV>=3)){for(const [k,a,b] of CUR_FIX)if(S.cur[k]===a)S.cur[k]=b;S.curV=3;}
+  if(!S.subjOk)S.subjOk={};for(const k of SK){if(!U[S.cur[k]])S.cur[k]=DEFAULT_CUR[k];if(typeof S.subjOk[k]!=='number')S.subjOk[k]=0;}}
 function load(){try{const t=localStorage.getItem(KEY);if(t){S=Object.assign(blank(),JSON.parse(t));}}catch(e){}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 
@@ -883,7 +909,7 @@ function vSettings(){
    <div class="setrow"><label for="snd">効果音</label><select id="snd"><option value="1" ${S.sound?'selected':''}>オン</option><option value="0" ${S.sound?'':'selected'}>オフ</option></select></div>
    <div class="setrow"><label for="tnt">ライバル</label><select id="tnt">${[[3,'つよめ（煽りまくる）'],[2,'ふつう'],[1,'やさしい（はげます）'],[0,'なし']].map(([v,l])=>`<option value="${v}" ${S.taunt===v?'selected':''}>${l}</option>`).join('')}</select></div>
    <h3>学校で今やっている単元</h3>
-   <p class="small muted">ここで選んだ単元までを「習った範囲」として、きょうのメニューに出します。最初は12月ごろの進度を推測して入れてあります（川崎市立中の採用教科書の順番を想定。数学：教育出版、国語・英語：光村図書、理科：啓林館、社会：地理 帝国書院・歴史 教育出版。社会は地理と歴史を交互に進める順に並べています）。</p>
+   <p class="small muted">ここで選んだ単元までを「習った範囲」として、きょうのメニューに出します。最初は12月ごろの進度を推測して入れてあります（川崎市立中の採用教科書の順番を想定。数学：教育出版「中学数学1」、英語：光村図書「Here We Go! 1」、国語：光村図書「国語1」、理科：啓林館、社会：地理 帝国書院・歴史 教育出版。社会は地理と歴史を交互に進める順に並べています）。</p>
    ${SK.map(s=>`<div class="setrow"><label for="cur-${s}"><span class="chip ${s}">${SUBJ[s].name}</span></label><select id="cur-${s}" data-cur="${s}">${UNITS.filter(u=>u.s===s&&!u.always).map(u=>`<option value="${u.id}" ${S.cur[s]===u.id?'selected':''}>${esc(u.ch)}：${esc(u.name)}</option>`).join('')}</select></div>`).join('')}
   </section>
   <section class="panel" style="margin-top:16px"><h3>おうちの人の設定</h3>
